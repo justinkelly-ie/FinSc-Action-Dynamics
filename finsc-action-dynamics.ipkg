@@ -1,0 +1,23 @@
+package finsc-action-dynamics
+version = 0.2.0
+authors = "Justin Kelly"
+brief   = "FinSc-Action-Dynamics: Layer 5 Constructive Laws of Physics & Empirical Benchmarks over FinSc-Physics"
+
+depends = base >= 0.8.0
+        , linear
+        , finsc-box
+        , finsc-spacetime
+        , finsc-lens
+        , finsc-physics
+
+sourcedir = "src"
+
+modules = FinScActionDynamics.ActionMechanics
+        , FinScActionDynamics.ElectromagnetismAndWaves
+        , FinScActionDynamics.ThermodynamicsAndInfo
+        , FinScActionDynamics.QuantumAndSpin
+        , FinScActionDynamics.CondensedAndLattice
+        , FinScActionDynamics.ParticleAndNuclear
+        , FinScActionDynamics.GravityAndCosmology
+        , FinScActionDynamics.EmpiricalCatalog
+        , FinScActionDynamics

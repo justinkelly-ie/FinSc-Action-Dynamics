@@ -1,94 +1,24 @@
 [package]
-name = "FinSc-Action-Dynamics"
-version = "0.3.0"
-ipkg = "FinSc-Action-Dynamics.ipkg"
+name = "finsc-action-dynamics"
+version = "0.2.0"
+ipkg = "finsc-action-dynamics.ipkg"
 
-[custom.all.FinSc-Multiset]
+[custom.all.finsc-box]
 type = "local"
-path = "../FinSc-Multiset"
-ipkg = "FinSc-Multiset.ipkg"
+path = "../FinSc-Box"
+ipkg = "finsc-box.ipkg"
 
-[custom.all.FinSc-Metric-Substrate]
+[custom.all.finsc-spacetime]
 type = "local"
-path = "../FinSc-Metric-Substrate"
-ipkg = "FinSc-Metric-Substrate.ipkg"
+path = "../FinSc-SpaceTime"
+ipkg = "finsc-spacetime.ipkg"
 
-[custom.all.FinSc-Phase-Unfolding]
+[custom.all.finsc-lens]
 type = "local"
-path = "../FinSc-Phase-Unfolding"
-ipkg = "FinSc-Phase-Unfolding.ipkg"
+path = "../FinSc-Lens"
+ipkg = "finsc-lens.ipkg"
 
-[custom.all.FinSc-Radix-Binary]
+[custom.all.finsc-physics]
 type = "local"
-path = "../FinSc-Radix-Binary"
-ipkg = "FinSc-Radix-Binary.ipkg"
-
-[custom.all.FinSc-Radix-Ternary]
-type = "local"
-path = "../FinSc-Radix-Ternary"
-ipkg = "FinSc-Radix-Ternary.ipkg"
-
-[custom.all.FinSc-Dihedron]
-type = "local"
-path = "../FinSc-Dihedron"
-ipkg = "FinSc-Dihedron.ipkg"
-
-[custom.all.FinSc-Geometry]
-type = "local"
-path = "../FinSc-Geometry"
-ipkg = "FinSc-Geometry.ipkg"
-
-[custom.all.FinSc-Action-Dynamics]
-type = "local"
-path = "."
-ipkg = "FinSc-Action-Dynamics.ipkg"
-
-[custom.all.FinSc-Thermodynamics]
-type = "local"
-path = "../FinSc-Thermodynamics"
-ipkg = "FinSc-Thermodynamics.ipkg"
-
-[custom.all.FinSc-Cosmic-Horizon]
-type = "local"
-path = "../FinSc-Cosmic-Horizon"
-ipkg = "FinSc-Cosmic-Horizon.ipkg"
-
-[custom.all.FinSc-Electromagnetism]
-type = "local"
-path = "../FinSc-Electromagnetism"
-ipkg = "FinSc-Electromagnetism.ipkg"
-
-[custom.all.FinSc-Gauge-Fields]
-type = "local"
-path = "../FinSc-Gauge-Fields"
-ipkg = "FinSc-Gauge-Fields.ipkg"
-
-[custom.all.FinSc-Nuclear-Matter]
-type = "local"
-path = "../FinSc-Nuclear-Matter"
-ipkg = "FinSc-Nuclear-Matter.ipkg"
-
-[custom.all.FinSc-Chemistry]
-type = "local"
-path = "../FinSc-Chemistry"
-ipkg = "FinSc-Chemistry.ipkg"
-
-[custom.all.FinSc-Biology]
-type = "local"
-path = "../FinSc-Biology"
-ipkg = "FinSc-Biology.ipkg"
-
-[custom.all.FinSc-Quantum-Coherence]
-type = "local"
-path = "../FinSc-Quantum-Coherence"
-ipkg = "FinSc-Quantum-Coherence.ipkg"
-
-[custom.all.FinSc-Cosmos]
-type = "local"
-path = "../FinSc-Cosmos"
-ipkg = "FinSc-Cosmos.ipkg"
-
-[custom.all.idris2-QuickCheck]
-type = "local"
-path = "../idris2-QuickCheck"
-ipkg = "idris2-QuickCheck.ipkg"
+path = "../FinSc-Physics"
+ipkg = "finsc-physics.ipkg"

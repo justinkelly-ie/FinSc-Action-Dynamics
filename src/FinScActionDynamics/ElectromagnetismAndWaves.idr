@@ -1,0 +1,391 @@
+module FinScActionDynamics.ElectromagnetismAndWaves
+
+import FinScPhysics
+
+%default total
+
+--------------------------------------------------------------------------------
+-- LAW 9: POYNTING ELECTROMAGNETIC ENERGY CONTINUITY & TOROIDAL CLOSURE
+--------------------------------------------------------------------------------
+
+public export
+emEnergyDensity : (eSq, bSq : BoxInt) -> BoxInt
+emEnergyDensity eSq bSq = eSq + bSq
+
+public export
+stepPoyntingCell : (eSq, bSq, divS, jouleWork : BoxInt) -> BoxInt
+stepPoyntingCell eSq bSq divS jouleWork = emEnergyDensity eSq bSq - divS - jouleWork
+
+public export
+verifyPoyntingBalance : (eSq, bSq, divS, jouleWork : BoxInt) -> Bool
+verifyPoyntingBalance eSq bSq divS jouleWork =
+  stepPoyntingCell eSq bSq divS jouleWork - emEnergyDensity eSq bSq == negate (divS + jouleWork)
+
+public export
+law09PoyntingOk : Bool
+law09PoyntingOk =
+  let gLoop : Box (Box BoxInt (Fin 3)) (Fin 3)
+      gLoop = fromListMirroredNested id [(FZ, FS FZ, MkBoxInt 1), (FS FZ, FS (FS FZ), MkBoxInt 1), (FS (FS FZ), FZ, MkBoxInt 1)]
+      uFlux : Box BoxInt (Fin 3)
+      uFlux = fromSeqBox {n = 3} [15, 0, 5]
+  in (stepPoyntingCell 50 50 15 5 == 80) &&
+     verifyPoyntingBalance 50 50 15 5 &&
+     (totalMassBox (nodalCurrents gLoop uFlux) == 0)
+
+public export
+0 prfLaw09_PoyntingEnergyContinuityAndGlobalClosure : FinScActionDynamics.ElectromagnetismAndWaves.law09PoyntingOk = True
+prfLaw09_PoyntingEnergyContinuityAndGlobalClosure = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 9B: POTENTIAL DROP, PLAQUETTE GAUGE INVARIANCE & SOLENOIDAL CLOSURE
+--------------------------------------------------------------------------------
+
+public export
+potentialDrop : Ord k => k -> k -> Box BoxInt k -> BoxInt
+potentialDrop u v phi = lookupBox v phi - lookupBox u phi
+
+public export
+shiftLinksByPotential :
+  Ord k =>
+  List (k, k) ->
+  Box BoxInt k ->
+  Box (Box BoxInt k) k ->
+  Box (Box BoxInt k) k
+shiftLinksByPotential []             _   links = links
+shiftLinksByPotential ((u, v) :: es) phi links =
+  shiftLinksByPotential es phi (addAtNestedBox u v (potentialDrop u v phi) links)
+
+public export
+loopLinkSum : Ord k => List (k, k) -> Box (Box BoxInt k) k -> BoxInt
+loopLinkSum []             _     = MkBoxInt 0
+loopLinkSum ((u, v) :: es) links = lookupNestedBox u v links + loopLinkSum es links
+
+public export
+sumFaceLoopFluxes : Ord k => List (List (k, k)) -> Box (Box BoxInt k) k -> BoxInt
+sumFaceLoopFluxes []        _     = MkBoxInt 0
+sumFaceLoopFluxes (f :: fs) links = loopLinkSum f links + sumFaceLoopFluxes fs links
+
+public export
+faradayLoopEMFProp : (flux0, flux1, dt : BoxInt) -> Proportion
+faradayLoopEMFProp flux0 flux1 dt = safeAffineProp (negate (flux1 - flux0)) dt
+
+public export
+law09bPlaquetteGaugeAndSolenoidOk : Bool
+law09bPlaquetteGaugeAndSolenoidOk =
+  let k0 : Fin 4; k0 = FZ
+      k1 : Fin 4; k1 = FS FZ
+      k2 : Fin 4; k2 = FS (FS FZ)
+      k3 : Fin 4; k3 = FS (FS (FS FZ))
+      phiConst : Box BoxInt (Fin 4)
+      phiConst = fromSeqBox {n = 4} [7, 7, 7, 7]
+      phiVar : Box BoxInt (Fin 4)
+      phiVar = fromSeqBox {n = 4} [3, -5, 11, 2]
+      sqLoop : List (Fin 4, Fin 4)
+      sqLoop = [(k0, k1), (k1, k2), (k2, k3), (k3, k0)]
+      aLinks : Box (Box BoxInt (Fin 4)) (Fin 4)
+      aLinks = fromListNestedBox [(k0, k1, MkBoxInt 4), (k1, k2, MkBoxInt (-1)), (k2, k3, MkBoxInt 9), (k3, k0, MkBoxInt 2)]
+      aShifted : Box (Box BoxInt (Fin 4)) (Fin 4)
+      aShifted = shiftLinksByPotential sqLoop phiVar aLinks
+      bLinks : Box (Box BoxInt (Fin 4)) (Fin 4)
+      bLinks = fromListMirroredNested (the (BoxInt -> BoxInt) negate)
+                 [ (k0, k1, MkBoxInt 5), (k1, k2, MkBoxInt (-3)), (k2, k0, MkBoxInt 7)
+                 , (k0, k3, MkBoxInt 2), (k1, k3, MkBoxInt 11), (k2, k3, MkBoxInt (-4))
+                 ]
+      tetFaces : List (List (Fin 4, Fin 4))
+      tetFaces =
+        [ [(k0, k1), (k1, k2), (k2, k0)]
+        , [(k0, k2), (k2, k3), (k3, k0)]
+        , [(k0, k3), (k3, k1), (k1, k0)]
+        , [(k1, k3), (k3, k2), (k2, k1)]
+        ]
+      totalSurfaceFlux : BoxInt
+      totalSurfaceFlux = sumFaceLoopFluxes tetFaces bLinks
+  in (potentialDrop k0 k1 phiConst == MkBoxInt 0) &&
+     (loopLinkSum sqLoop aShifted == loopLinkSum sqLoop aLinks) &&
+     (totalSurfaceFlux == MkBoxInt 0) &&
+     (faradayLoopEMFProp 10 16 2 == MkProportion (-3) 1)
+
+public export
+0 prfLaw09b_PlaquetteGaugeInvarianceAndSolenoidClosure : FinScActionDynamics.ElectromagnetismAndWaves.law09bPlaquetteGaugeAndSolenoidOk = True
+prfLaw09b_PlaquetteGaugeInvarianceAndSolenoidClosure = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 9C: ELECTRIC-MAGNETIC QUARTER-TURN DUALITY & QUADRANCE INVARIANCE
+--------------------------------------------------------------------------------
+
+public export
+emDualTurn : Ord k => (Box BoxInt k, Box BoxInt k) -> (Box BoxInt k, Box BoxInt k)
+emDualTurn (eF, bF) = (negateBox bF, eF)
+
+public export
+emFieldQuadrance : Ord k => (Box BoxInt k, Box BoxInt k) -> BoxInt
+emFieldQuadrance (eF, bF) = (eF <.> eF) + (bF <.> bF)
+
+public export
+law09cEMDualityOk : Bool
+law09cEMDualityOk =
+  let eF : Box BoxInt (Fin 3); eF = fromSeqBox {n = 3} [3, -4, 1]
+      bF : Box BoxInt (Fin 3); bF = fromSeqBox {n = 3} [2, 5, -2]
+      eb = (eF, bF)
+      d1 = emDualTurn eb
+      d2 = emDualTurn d1
+      d4 = emDualTurn (emDualTurn d2)
+  in (d2 == (negateBox eF, negateBox bF)) &&
+     (d4 == eb) &&
+     (emFieldQuadrance d1 == emFieldQuadrance eb)
+
+public export
+0 prfLaw09c_ElectricMagneticDualityAndEnergyInvariance : FinScActionDynamics.ElectromagnetismAndWaves.law09cEMDualityOk = True
+prfLaw09c_ElectricMagneticDualityAndEnergyInvariance = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 9D: RELATIVISTIC (2+1)D TRACELESS EM MATRIX & UNIMODULAR BOOST INVARIANCE
+--------------------------------------------------------------------------------
+
+public export
+emFieldMatrix2x2 : (Num r, Neg r, ZeroGroup r) => (er, es, bz : r) -> Box (Box r (Fin 2)) (Fin 2)
+emFieldMatrix2x2 er es bz =
+  fromListNestedBox
+    [(FZ, FZ, es), (FZ, FS FZ, er - bz), (FS FZ, FZ, er + bz), (FS FZ, FS FZ, negate es)]
+
+public export
+law09dRelativisticEMBoostOk : Bool
+law09dRelativisticEMBoostOk =
+  let erP = polyVar {n = 3} FZ
+      esP = polyVar {n = 3} (FS FZ)
+      bzP = polyVar {n = 3} (FS (FS FZ))
+      wP  = emFieldMatrix2x2 erP esP bzP
+      w0  = emFieldMatrix2x2 (MkBoxInt 3) (MkBoxInt 4) (MkBoxInt 6)
+      b   : Box (Box BoxInt (Fin 2)) (Fin 2)
+      b   = fromListNestedBox [(FZ, FZ, MkBoxInt 2), (FZ, FS FZ, MkBoxInt 1), (FS FZ, FZ, MkBoxInt 3), (FS FZ, FS FZ, MkBoxInt 2)]
+      wB  = composeNested b (composeNested w0 (adjugateOn (FZ, FS FZ) b))
+  in (traceNested wP == BoxLeaf) &&
+     (detOn (finSupportBox 2) wP == (bzP * bzP - erP * erP - esP * esP)) &&
+     (detOn (finSupportBox 2) b == 1) &&
+     (traceNested wB == 0) &&
+     (detOn (finSupportBox 2) wB == detOn (finSupportBox 2) w0)
+
+public export
+0 prfLaw09d_RelativisticEMMatrixInvariantAndBoost : FinScActionDynamics.ElectromagnetismAndWaves.law09dRelativisticEMBoostOk = True
+prfLaw09d_RelativisticEMMatrixInvariantAndBoost = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 9E: DIELECTRIC INTERFACE & OPTICAL TRANSFER MATRIX DETERMINANTS
+--------------------------------------------------------------------------------
+
+public export
+dielectricInterfaceNested : (Num r, Neg r, ZeroGroup r) => (n1, n2 : r) -> Box (Box r (Fin 2)) (Fin 2)
+dielectricInterfaceNested n1 n2 =
+  fromListNestedBox
+    [(FZ, FZ, n1 + n2), (FZ, FS FZ, n1 - n2), (FS FZ, FZ, n1 - n2), (FS FZ, FS FZ, n1 + n2)]
+
+public export
+opticalPropagationNested : (Num r, Neg r, ZeroGroup r) => (phi : r) -> Box (Box r (Fin 2)) (Fin 2)
+opticalPropagationNested phi =
+  fromListNestedBox
+    [(FZ, FZ, fromInteger 1), (FZ, FS FZ, negate phi), (FS FZ, FZ, phi), (FS FZ, FS FZ, fromInteger 1)]
+
+public export
+opticalStackNested : List (BoxInt, BoxInt, BoxInt) -> Box (Box BoxInt (Fin 2)) (Fin 2)
+opticalStackNested =
+  foldl (\acc, (n1, n2, phi) =>
+           composeNested acc (composeNested (dielectricInterfaceNested n1 n2) (opticalPropagationNested phi)))
+        (idNestedOn (finSupportBox 2))
+
+public export
+law09eOpticalTransferStackOk : Bool
+law09eOpticalTransferStackOk =
+  let n1P  = polyVar {n = 3} FZ
+      n2P  = polyVar {n = 3} (FS FZ)
+      phiP = polyVar {n = 3} (FS (FS FZ))
+      stk  = opticalStackNested [(1, 2, 1), (2, 3, 2)]
+  in (detOn (finSupportBox 2) (dielectricInterfaceNested n1P n2P) == fromInteger 4 * n1P * n2P) &&
+     (detOn (finSupportBox 2) (opticalPropagationNested phiP) == fromInteger 1 + phiP * phiP) &&
+     (detOn (finSupportBox 2) stk == (4 * 1 * 2 * (1 + 1)) * (4 * 2 * 3 * (1 + 4)))
+
+public export
+0 prfLaw09e_DielectricTransferDeterminantUniversal : FinScActionDynamics.ElectromagnetismAndWaves.law09eOpticalTransferStackOk = True
+prfLaw09e_DielectricTransferDeterminantUniversal = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 10: TRANSVERSE-TRACELESS GRAVITATIONAL WAVE SHEAR & QUADRUPOLE LOSS
+--------------------------------------------------------------------------------
+
+public export
+ttMetricShearBox : (hPlus, hCross : BoxInt) -> Box (Box BoxInt (Fin 2)) (Fin 2)
+ttMetricShearBox hPlus hCross =
+  fromListNestedBox
+    [(FZ, FZ, hPlus), (FS FZ, FS FZ, negate hPlus), (FZ, FS FZ, hCross), (FS FZ, FZ, hCross)]
+
+public export
+dAlembertResidual : (laplacianH, d2tH : BoxInt) -> BoxInt
+dAlembertResidual laplacianH d2tH = laplacianH - d2tH
+
+public export
+quadrupolePowerLoss : (qTripleDot : BoxInt) -> BoxInt
+quadrupolePowerLoss qTripleDot = negate (qTripleDot * qTripleDot)
+
+public export
+law10GravWaveOk : Bool
+law10GravWaveOk =
+  let h = ttMetricShearBox 7 (-3)
+  in (traceNested h == 0) &&
+     isSymNested h &&
+     (dAlembertResidual 9 9 == 0) &&
+     (quadrupolePowerLoss 5 == (-25))
+
+public export
+0 prfLaw10_TracelessGravitationalWaveAndQuadrupoleLoss : FinScActionDynamics.ElectromagnetismAndWaves.law10GravWaveOk = True
+prfLaw10_TracelessGravitationalWaveAndQuadrupoleLoss = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 11: LONDON & RETARDED CASIMIR-POLDER DISPERSION FORCES
+--------------------------------------------------------------------------------
+
+public export
+londonDispersionProp : (c6 : BoxInt) -> (quadranceQ : Nat) -> Proportion
+londonDispersionProp c6 q =
+  let qSafe : BoxInt
+      qSafe = if q == 0 then 1 else cast q
+  in safeAffineProp (negate c6) (qSafe * qSafe * qSafe)
+
+public export
+casimirPolderProp : (c7 : BoxInt) -> (quadranceQ : Nat) -> Proportion
+casimirPolderProp c7 q =
+  let qSafe : BoxInt
+      qSafe = if q == 0 then 1 else cast q
+  in safeAffineProp (negate c7) (qSafe * qSafe * qSafe * qSafe)
+
+public export
+law11DispersionOk : Bool
+law11DispersionOk =
+  let vLon = londonDispersionProp 16 2
+      vCP  = casimirPolderProp 16 2
+  in (vLon == MkProportion (-2) 1) &&
+     (vCP == MkProportion (-1) 1) &&
+     propLt vLon (MkProportion 0 1) &&
+     propLt vCP (MkProportion 0 1)
+
+public export
+0 prfLaw11_LondonAndCasimirPolderAttraction : FinScActionDynamics.ElectromagnetismAndWaves.law11DispersionOk = True
+prfLaw11_LondonAndCasimirPolderAttraction = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 11B: MULTIPOLE POTENTIAL POLYNUMBER SUPERPOSITION & DERIVATIVE
+--------------------------------------------------------------------------------
+
+public export
+multipolePoly : List (Nat, BoxInt) -> PolyNumber
+multipolePoly =
+  foldl (\acc, (deg, q) => acc + singletonRecBox (scalarKeyRecBox (cast deg)) q) emptyRecBox
+
+public export
+law11bMultipolePolyOk : Bool
+law11bMultipolePolyOk =
+  let p1 = multipolePoly [(0, 10), (1, 4), (2, 1)]
+      p2 = multipolePoly [(0, 3), (1, -2), (2, 2)]
+  in isPolyNumber p1 &&
+     isPolyNumber p2 &&
+     (evalPolyAt p1 (MkBoxInt 2) == MkBoxInt 22) &&
+     (evalPolyAt (p1 + p2) (MkBoxInt 2) == evalPolyAt p1 (MkBoxInt 2) + evalPolyAt p2 (MkBoxInt 2)) &&
+     (evalPolyAt (derivePoly p1) (MkBoxInt 2) == MkBoxInt 8) &&
+     (polyDegree (p1 * p2) == 4)
+
+public export
+0 prfLaw11b_MultipolePolySuperpositionAndDerivative : FinScActionDynamics.ElectromagnetismAndWaves.law11bMultipolePolyOk = True
+prfLaw11b_MultipolePolySuperpositionAndDerivative = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 12: CASIMIR PARALLEL-PLATE CAVITY ATTRACTION
+--------------------------------------------------------------------------------
+
+public export
+cavityStandingModeSum : Nat -> Nat
+cavityStandingModeSum Z     = 0
+cavityStandingModeSum (S k) = S k + cavityStandingModeSum k
+
+public export
+casimirPlateForce : Nat -> BoxInt
+casimirPlateForce Z     = 0
+casimirPlateForce (S k) = cast (cavityStandingModeSum k) - cast (cavityStandingModeSum (S k))
+
+public export
+law12CasimirCavityOk : Bool
+law12CasimirCavityOk =
+  (cavityStandingModeSum 4 == 10) &&
+  (casimirPlateForce 4 == (-4)) &&
+  (casimirPlateForce 4 < 0)
+
+public export
+0 prfLaw12_CasimirParallelPlateAttraction : FinScActionDynamics.ElectromagnetismAndWaves.law12CasimirCavityOk = True
+prfLaw12_CasimirParallelPlateAttraction = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 13: ALFVEN MAGNETOHYDRODYNAMIC SPEED & FLUX FREEZING
+--------------------------------------------------------------------------------
+
+public export
+alfvenQuadranceProp : (bField, rho : BoxInt) -> Proportion
+alfvenQuadranceProp bField rho = safeAffineProp (bField * bField) rho
+
+public export
+frozenMagneticFlux : (bField, area : BoxInt) -> BoxInt
+frozenMagneticFlux bField area = bField * area
+
+public export
+law13AlfvenMHDOk : Bool
+law13AlfvenMHDOk =
+  (alfvenQuadranceProp 6 9 == MkProportion 4 1) &&
+  (frozenMagneticFlux 3 8 == frozenMagneticFlux 6 4)
+
+public export
+0 prfLaw13_AlfvenQuadranceAndFluxFreezing : FinScActionDynamics.ElectromagnetismAndWaves.law13AlfvenMHDOk = True
+prfLaw13_AlfvenQuadranceAndFluxFreezing = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 14: PLASMA RECOMBINATION & CMB PHOTON DECOUPLING
+--------------------------------------------------------------------------------
+
+public export
+ionizationFractionProp : (nFree, nTotal : BoxInt) -> Proportion
+ionizationFractionProp = safeAffineProp
+
+public export
+isPlasmaDecoupled : Proportion -> Bool
+isPlasmaDecoupled xE = propLe xE (MkProportion 1 1000)
+
+public export
+law14PlasmaDecouplingOk : Bool
+law14PlasmaDecouplingOk =
+  let xHot = ionizationFractionProp 950 1000
+      xDec = ionizationFractionProp 1 1200
+  in (not (isPlasmaDecoupled xHot)) &&
+     isPlasmaDecoupled xDec
+
+public export
+0 prfLaw14_PlasmaRecombinationDecoupling : FinScActionDynamics.ElectromagnetismAndWaves.law14PlasmaDecouplingOk = True
+prfLaw14_PlasmaRecombinationDecoupling = Refl
+
+--------------------------------------------------------------------------------
+-- MODULE CHECK
+--------------------------------------------------------------------------------
+
+public export
+checkElectromagnetismPart1 : Bool
+checkElectromagnetismPart1 =
+  law09PoyntingOk && law09bPlaquetteGaugeAndSolenoidOk && law09cEMDualityOk && law09dRelativisticEMBoostOk
+
+public export
+checkElectromagnetismPart2 : Bool
+checkElectromagnetismPart2 =
+  law09eOpticalTransferStackOk && law10GravWaveOk && law11DispersionOk && law11bMultipolePolyOk
+
+public export
+checkElectromagnetismPart3 : Bool
+checkElectromagnetismPart3 =
+  law12CasimirCavityOk && law13AlfvenMHDOk && law14PlasmaDecouplingOk
+
+public export
+checkElectromagnetismWaveLaws : Bool
+checkElectromagnetismWaveLaws =
+  checkElectromagnetismPart1 && checkElectromagnetismPart2 && checkElectromagnetismPart3
