@@ -44,6 +44,69 @@ public export
 prfLaw15_HelmholtzFreeEnergyLinearity = Refl
 
 --------------------------------------------------------------------------------
+-- LAW 15B: TEMPERATURE-EXPANSION FREE-ENERGY POLYNUMBER & ENTROPY DERIVATIVE
+--------------------------------------------------------------------------------
+
+||| Linear Helmholtz expansion `F(T) = U - S * T` encoded as a `PolyNumber` (`RecBox BoxInt`),
+||| where `derivePoly` recovers `-S = dF/dT`.
+public export
+freeEnergyTempPoly : (internalU, entropyS : BoxInt) -> PolyNumber
+freeEnergyTempPoly u s =
+  singletonRecBox emptyRecBox u + singletonRecBox (scalarKeyRecBox 1) (negate s)
+
+public export
+law15bFreeEnergyPolyOk : Bool
+law15bFreeEnergyPolyOk =
+  let p = freeEnergyTempPoly 100 5
+      fDirect = helmholtzFreeEnergyBox 10 (singletonBox (the (Fin 1) FZ) 100)
+                  (singletonBox (the (Fin 1) FZ) 5) (singletonBox (the (Fin 1) FZ) 1)
+  in isPolyNumber p &&
+     (evalPolyAt p (MkBoxInt 10) == MkBoxInt 50) &&
+     (evalPolyAt p (MkBoxInt 10) == fDirect) &&
+     (negate (evalPolyAt (derivePoly p) (MkBoxInt 10)) == MkBoxInt 5)
+
+public export
+0 prfLaw15b_FreeEnergyPolyEvaluationAndEntropyDerivative : FinScActionDynamics.ThermodynamicsAndInfo.law15bFreeEnergyPolyOk = True
+prfLaw15b_FreeEnergyPolyEvaluationAndEntropyDerivative = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 15C: MONOTONE FREE-ENERGY CASCADE & SECOND-LAW TELESCOPING SUM
+--------------------------------------------------------------------------------
+
+public export
+freeEnergyDelta : (temp, uBefore, sBefore, uAfter, sAfter : BoxInt) -> BoxInt
+freeEnergyDelta temp u0 s0 u1 s1 = (u1 - temp * s1) - (u0 - temp * s0)
+
+public export
+isFreeEnergyCascadeMonotone : (temp : BoxInt) -> List (BoxInt, BoxInt) -> Bool
+isFreeEnergyCascadeMonotone _    []                         = True
+isFreeEnergyCascadeMonotone _    [_]                        = True
+isFreeEnergyCascadeMonotone temp ((u0, s0) :: (u1, s1) :: rest) =
+  (freeEnergyDelta temp u0 s0 u1 s1 <= MkBoxInt 0) &&
+  isFreeEnergyCascadeMonotone temp ((u1, s1) :: rest)
+
+public export
+cascadeFreeEnergyDrop : (temp : BoxInt) -> List (BoxInt, BoxInt) -> BoxInt
+cascadeFreeEnergyDrop _    []                         = MkBoxInt 0
+cascadeFreeEnergyDrop _    [_]                        = MkBoxInt 0
+cascadeFreeEnergyDrop temp ((u0, s0) :: (u1, s1) :: rest) =
+  freeEnergyDelta temp u0 s0 u1 s1 + cascadeFreeEnergyDrop temp ((u1, s1) :: rest)
+
+public export
+law15cEntropicCascadeOk : Bool
+law15cEntropicCascadeOk =
+  let traj : List (BoxInt, BoxInt)
+      traj = [(100, 2), (90, 5), (85, 8)]
+  in isFreeEnergyCascadeMonotone 4 traj &&
+     not (isFreeEnergyCascadeMonotone 4 [(85, 8), (100, 2)]) &&
+     (cascadeFreeEnergyDrop 4 traj == freeEnergyDelta 4 100 2 85 8) &&
+     (cascadeFreeEnergyDrop 4 traj == MkBoxInt (-39))
+
+public export
+0 prfLaw15c_MonotoneFreeEnergyCascadeTelescoping : FinScActionDynamics.ThermodynamicsAndInfo.law15cEntropicCascadeOk = True
+prfLaw15c_MonotoneFreeEnergyCascadeTelescoping = Refl
+
+--------------------------------------------------------------------------------
 -- LAW 16: JARZYNSKI WORK-FREE-ENERGY EQUALITY & DISSIPATION
 --------------------------------------------------------------------------------
 
@@ -71,6 +134,24 @@ law16JarzynskiOk =
 public export
 0 prfLaw16_JarzynskiDissipatedWorkAndEnsembleNorm : FinScActionDynamics.ThermodynamicsAndInfo.law16JarzynskiOk = True
 prfLaw16_JarzynskiDissipatedWorkAndEnsembleNorm = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 16B: INDEPENDENT SUBSYSTEM PARTITION FACTORIZATION & MEAN-ENERGY ADDITIVITY
+--------------------------------------------------------------------------------
+
+public export
+law16bSubsystemPartitionAdditivityOk : Bool
+law16bSubsystemPartitionAdditivityOk =
+  let zA  = 1 + 2 * polyX
+      zB  = 2 + 3 * polyX
+      fug = MkProportion 1 2
+  in isPolyNumber (zA * zB) &&
+     (levelWeightShare (zA * zB) fug 0 == mulProportion (levelWeightShare zA fug 0) (levelWeightShare zB fug 0)) &&
+     (meanEnergyProp (zA * zB) fug == addProportion (meanEnergyProp zA fug) (meanEnergyProp zB fug))
+
+public export
+0 prfLaw16b_PartitionFactorizationAndMeanEnergyAdditivity : FinScActionDynamics.ThermodynamicsAndInfo.law16bSubsystemPartitionAdditivityOk = True
+prfLaw16b_PartitionFactorizationAndMeanEnergyAdditivity = Refl
 
 --------------------------------------------------------------------------------
 -- LAW 17: CROOKS FLUCTUATION PATH-REVERSAL INVARIANT
@@ -264,19 +345,55 @@ public export
 prfLaw22_RGPlaquetteFluxInvariance = Refl
 
 --------------------------------------------------------------------------------
+-- LAW 22B: CYCLIC FIRST-LAW WORK-HEAT BALANCE & MULTI-BLOCK RG FLUX CONSERVATION
+--------------------------------------------------------------------------------
+
+public export
+trajectoryEnergyChange : List (BoxInt, BoxInt) -> BoxInt
+trajectoryEnergyChange []              = MkBoxInt 0
+trajectoryEnergyChange ((w, q) :: rest) = (w - q) + trajectoryEnergyChange rest
+
+public export
+multiBlockPlaquetteFlux : List (Box BoxInt (Fin 2, Fin 2)) -> BoxInt
+multiBlockPlaquetteFlux []          = MkBoxInt 0
+multiBlockPlaquetteFlux (b :: rest) = coarseGrainPlaquetteBox b + multiBlockPlaquetteFlux rest
+
+public export
+law22bFluctuationAndMultiBlockRGOk : Bool
+law22bFluctuationAndMultiBlockRGOk =
+  let cyc : List (BoxInt, BoxInt)
+      cyc = [(12, 5), (-3, 4), (6, 6)]
+      b1  : Box BoxInt (Fin 2, Fin 2)
+      b1  = fromListBox [((FZ, FZ), 3), ((FZ, FS FZ), 5), ((FS FZ, FZ), (-2)), ((FS FZ, FS FZ), 4)]
+      b2  : Box BoxInt (Fin 2, Fin 2)
+      b2  = fromListBox [((FZ, FZ), 1), ((FZ, FS FZ), (-2)), ((FS FZ, FZ), 6), ((FS FZ, FS FZ), 2)]
+  in (trajectoryEnergyChange cyc == MkBoxInt 0) &&
+     (multiBlockPlaquetteFlux [b1, b2] == coarseGrainPlaquetteBox (addM b1 b2))
+
+public export
+0 prfLaw22b_CyclicFirstLawAndMultiBlockRGFixedPoint : FinScActionDynamics.ThermodynamicsAndInfo.law22bFluctuationAndMultiBlockRGOk = True
+prfLaw22b_CyclicFirstLawAndMultiBlockRGFixedPoint = Refl
+
+--------------------------------------------------------------------------------
 -- MODULE CHECK
 --------------------------------------------------------------------------------
 
 public export
 checkThermodynamicsPart1 : Bool
 checkThermodynamicsPart1 =
-  law15HelmholtzOk && law16JarzynskiOk && law17CrooksOk && law18OnsagerOk
+  law15HelmholtzOk && law15bFreeEnergyPolyOk && law15cEntropicCascadeOk && law16JarzynskiOk
 
 public export
 checkThermodynamicsPart2 : Bool
 checkThermodynamicsPart2 =
-  law19LandauerOk && law20KraftPrefixOk && law21CallanSymanzikOk && law22RGPlaquetteOk
+  law16bSubsystemPartitionAdditivityOk && law17CrooksOk && law18OnsagerOk && law19LandauerOk
+
+public export
+checkThermodynamicsPart3 : Bool
+checkThermodynamicsPart3 =
+  law20KraftPrefixOk && law21CallanSymanzikOk && law22RGPlaquetteOk && law22bFluctuationAndMultiBlockRGOk
 
 public export
 checkThermodynamicsInfoLaws : Bool
-checkThermodynamicsInfoLaws = checkThermodynamicsPart1 && checkThermodynamicsPart2
+checkThermodynamicsInfoLaws =
+  checkThermodynamicsPart1 && checkThermodynamicsPart2 && checkThermodynamicsPart3
