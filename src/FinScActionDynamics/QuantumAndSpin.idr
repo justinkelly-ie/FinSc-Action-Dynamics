@@ -97,7 +97,7 @@ bohmianPotentialAt stencil amp pos =
 public export
 law24BohmianPotentialOk : Bool
 law24BohmianPotentialOk =
-  let st1  = (spaceBasis {n = 1}).unitAxes
+  let st1  = spaceUnitAxes {n = 1}
       uni  = fromListBox [(the (Space 1) [-1], 3), ([0], 3), ([1], 3)]
       peak = fromListBox [(the (Space 1) [-1], 1), ([0], 3), ([1], 1)]
   in (bohmianPotentialAt st1 uni [0] == MkProportion 0 1) &&

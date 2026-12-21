@@ -283,7 +283,7 @@ prfLaw59_DeWittSupermetricAndWheelerDeWittZeroConstraint = Refl
 
 public export
 unitWaveStencil1D : Box BoxInt (Space 1)
-unitWaveStencil1D = fromListBox [(the (Space 1) [-1], 1), (the (Space 1) [1], 1)]
+unitWaveStencil1D = spaceUnitAxes {n = 1}
 
 public export
 evolveCosmologicalWave1D :
@@ -358,15 +358,15 @@ public export
 prfLaw60b_SlowRollInflationPlanckConsistency = Refl
 
 ||| Runtime verification that a self-bounded `0D` epoch unfolds `1D -> 2D -> 3+1D`
-||| and condenses Shape 5 relic matter while preserving `totalMassRecBox == 0`.
+||| and condenses bound-matter residue while preserving `totalMassRecBox == 0`.
 public export
 checkLaw60_Live3p1DCosmicGenesis : Bool
 checkLaw60_Live3p1DCosmicGenesis =
-  let ep = freezeHereditaryEpoch0D (vacuumSplitRoot0D 100)
-  in (boxNonZeroCount (rootEmergentAxes ep.relicState) == 3) &&
-     (relicSelfQuadrance ep.relicState > 0) &&
-     (totalMassRecBox ep.relicState == 0) &&
-     verifyRootBalancedDipoles ep.relicState
+  let ep = freezeUniverseEpoch0D (vacuumSplitRoot0D 100)
+  in (boxNonZeroCount (rootEmergentAxes ep.residueState) == 3) &&
+     (matterResidueQuadrance ep.residueState > 0) &&
+     (totalMassRecBox ep.residueState == 0) &&
+     verifyRootBalancedDipoles ep.residueState
 
 --------------------------------------------------------------------------------
 -- MODULE CHECK
