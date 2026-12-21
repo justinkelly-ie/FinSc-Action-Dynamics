@@ -1,6 +1,7 @@
 module FinScActionDynamics.GravityAndCosmology
 
 import FinScPhysics
+import FinScActionDynamics.EmpiricalCatalog
 
 %default total
 
@@ -163,6 +164,31 @@ public export
 prfLaw57_BekensteinHawkingHolographicSaturation = Refl
 
 --------------------------------------------------------------------------------
+-- LAW 57B: RELATIVISTIC (3+1)D FLUID STRESS-ENERGY TRACE (RADIATION VS VACUUM)
+--------------------------------------------------------------------------------
+
+public export
+isotropicFluidStress4D : (rho, pressure : BoxInt) -> Box (Box BoxInt (Fin 4)) (Fin 4)
+isotropicFluidStress4D rho pressure =
+  diagEmbedNested (fromSeqBox {n = 4} [rho, pressure, pressure, pressure])
+
+public export
+stressEnergyTrace4D : Box (Box BoxInt (Fin 4)) (Fin 4) -> BoxInt
+stressEnergyTrace4D tMat = traceNested (composeNested (redMetric {n = 4}) tMat)
+
+public export
+law57bFluidStressTraceOk : Bool
+law57bFluidStressTraceOk =
+  (stressEnergyTrace4D (isotropicFluidStress4D 30 10) == 0) &&
+  (stressEnergyTrace4D (isotropicFluidStress4D 25 0) == 25) &&
+  (isotropicFluidStress4D 12 (-12) == scaleM (MkBoxInt 12) (redMetric {n = 4})) &&
+  (stressEnergyTrace4D (isotropicFluidStress4D 12 (-12)) == 48)
+
+public export
+0 prfLaw57b_RelativisticFluidStressAndRadiationTraceZero : FinScActionDynamics.GravityAndCosmology.law57bFluidStressTraceOk = True
+prfLaw57b_RelativisticFluidStressAndRadiationTraceZero = Refl
+
+--------------------------------------------------------------------------------
 -- LAW 58: RYU-TAKAYANAGI MINIMAL BOUNDARY ENTANGLEMENT AREA
 --------------------------------------------------------------------------------
 
@@ -180,6 +206,43 @@ law58RyuTakayanagiOk =
 public export
 0 prfLaw58_RyuTakayanagiComplementarityAndSubadditivity : FinScActionDynamics.GravityAndCosmology.law58RyuTakayanagiOk = True
 prfLaw58_RyuTakayanagiComplementarityAndSubadditivity = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 58B: SPIN-EDGE TRIAD ADMISSIBILITY & AREA-PRESERVING REWIRING
+--------------------------------------------------------------------------------
+
+public export
+isAdmissibleSpinTriad : (twoJ1, twoJ2, twoJ3 : Nat) -> Bool
+isAdmissibleSpinTriad a b c =
+  isEvenNat (a + b + c) && (a <= b + c) && (b <= a + c) && (c <= a + b)
+
+public export
+rewireSpinEdgeWeights : Box (Box BoxInt (Fin 3)) (Fin 3) -> Box BoxInt (Fin 3) -> Box BoxInt (Fin 3)
+rewireSpinEdgeWeights = actNestedR
+
+public export
+law58bSpinTriadAndAreaOk : Bool
+law58bSpinTriadAndAreaOk =
+  let dom : Box BoxInt (Fin 3)
+      dom = tabulateFinBox (\_ => 1)
+      w   : Box (Box BoxInt (Fin 3)) (Fin 3)
+      w   = fromListNestedBox
+              [ (FZ, FZ, 1), (FZ, FS FZ, 2)
+              , (FS FZ, FS FZ, 1), (FS FZ, FS (FS FZ), 2)
+              , (FS (FS FZ), FZ, 2), (FS (FS FZ), FS (FS FZ), 1)
+              ]
+      spins : Box BoxInt (Fin 3)
+      spins = fromSeqBox {n = 3} [2, 4, 6]
+  in isAdmissibleSpinTriad 1 1 2 &&
+     isAdmissibleSpinTriad 2 2 2 &&
+     not (isAdmissibleSpinTriad 1 1 1) &&
+     not (isAdmissibleSpinTriad 1 1 4) &&
+     isMagicBoxOn dom 3 w &&
+     (totalMassBox (rewireSpinEdgeWeights w spins) == 3 * totalMassBox spins)
+
+public export
+0 prfLaw58b_SpinTriadAdmissibilityAndAreaRewiringConservation : FinScActionDynamics.GravityAndCosmology.law58bSpinTriadAndAreaOk = True
+prfLaw58b_SpinTriadAdmissibilityAndAreaRewiringConservation = Refl
 
 --------------------------------------------------------------------------------
 -- LAW 59: DEWITT SUPERMETRIC & WHEELER-DEWITT ZERO CONSTRAINT
@@ -215,6 +278,40 @@ public export
 prfLaw59_DeWittSupermetricAndWheelerDeWittZeroConstraint = Refl
 
 --------------------------------------------------------------------------------
+-- LAW 59B: COSMOLOGICAL SPARSE `Space 1` WAVE LIGHT-CONE & REVERSIBILITY
+--------------------------------------------------------------------------------
+
+public export
+unitWaveStencil1D : Box BoxInt (Space 1)
+unitWaveStencil1D = fromListBox [(the (Space 1) [-1], 1), (the (Space 1) [1], 1)]
+
+public export
+evolveCosmologicalWave1D :
+  (steps : Nat) ->
+  (hubbleMassSq : BoxInt) ->
+  (Box BoxInt (Space 1), Box BoxInt (Space 1)) ->
+  (Box BoxInt (Space 1), Box BoxInt (Space 1))
+evolveCosmologicalWave1D steps mSq = evolveWaveStencil steps unitWaveStencil1D mSq
+
+public export
+law59bCosmologicalWaveOk : Bool
+law59bCosmologicalWaveOk =
+  let psi0 = singletonBox (the (Space 1) [0]) 3
+      cone = stepWaveStencil unitWaveStencil1D 0 (BoxLeaf, psi0)
+      fwd  = stepWaveStencil unitWaveStencil1D 2 (BoxLeaf, psi0)
+      rev  = stepWaveStencil unitWaveStencil1D 2 (snd fwd, fst fwd)
+  in (lookupBox (the (Space 1) [-1]) (snd cone) == 3) &&
+     (lookupBox (the (Space 1) [0])  (snd cone) == 0) &&
+     (lookupBox (the (Space 1) [1])  (snd cone) == 3) &&
+     (lookupBox (the (Space 1) [2])  (snd cone) == 0) &&
+     (fst rev == psi0) &&
+     (snd rev == BoxLeaf)
+
+public export
+0 prfLaw59b_CosmologicalWaveLightConeAndReversibility : FinScActionDynamics.GravityAndCosmology.law59bCosmologicalWaveOk = True
+prfLaw59b_CosmologicalWaveLightConeAndReversibility = Refl
+
+--------------------------------------------------------------------------------
 -- LAW 60: COSMIC GENESIS (`0 = +amp - amp`) & PARAMETER-FREE 3+1D FREEZE-OUT
 --------------------------------------------------------------------------------
 
@@ -228,6 +325,37 @@ law60VacuumSplitOk =
 public export
 0 prfLaw60_VacuumSplitZeroSumGenesis : FinScActionDynamics.GravityAndCosmology.law60VacuumSplitOk = True
 prfLaw60_VacuumSplitZeroSumGenesis = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 60B: SLOW-ROLL COSMIC INFLATION (`n_s`, `r`) & PLANCK 2018 CONSISTENCY
+--------------------------------------------------------------------------------
+
+public export
+slowRollSpectralIndexProp : (eps, eta : Proportion) -> Proportion
+slowRollSpectralIndexProp eps eta =
+  addProportion (subProportion (MkProportion 1 1) (mulProportion (MkProportion 6 1) eps))
+                (mulProportion (MkProportion 2 1) eta)
+
+public export
+tensorToScalarRatioProp : Proportion -> Proportion
+tensorToScalarRatioProp = mulProportion (MkProportion 16 1)
+
+public export
+law60bSlowRollInflationOk : Bool
+law60bSlowRollInflationOk =
+  let eps = MkProportion 1 200
+      eta = MkProportion (-1) 400
+      ns  = slowRollSpectralIndexProp eps eta
+      r   = tensorToScalarRatioProp eps
+  in (ns == MkProportion 965 1000) &&
+     withinEmpiricalInterval ns cosmicInflationSpectralIndex &&
+     (r == MkProportion 2 25) &&
+     propGt r (MkProportion 0 1) &&
+     propLt r (MkProportion 1 10)
+
+public export
+0 prfLaw60b_SlowRollInflationPlanckConsistency : FinScActionDynamics.GravityAndCosmology.law60bSlowRollInflationOk = True
+prfLaw60b_SlowRollInflationPlanckConsistency = Refl
 
 ||| Runtime verification that a self-bounded `0D` epoch unfolds `1D -> 2D -> 3+1D`
 ||| and condenses Shape 5 relic matter while preserving `totalMassRecBox == 0`.
@@ -252,12 +380,21 @@ checkGravityPart1 =
 public export
 checkGravityPart2 : Bool
 checkGravityPart2 =
-  law56PageCurveOk && law57HolographicBoundOk && law58RyuTakayanagiOk && law59WheelerDeWittOk
+  law56PageCurveOk && law57HolographicBoundOk && law57bFluidStressTraceOk &&
+  law58RyuTakayanagiOk && law58bSpinTriadAndAreaOk
+
+public export
+checkGravityPart3 : Bool
+checkGravityPart3 =
+  law59WheelerDeWittOk && law59bCosmologicalWaveOk && law60VacuumSplitOk &&
+  law60bSlowRollInflationOk
+
+public export
+checkGravityStaticLaws : Bool
+checkGravityStaticLaws = checkGravityPart1 && checkGravityPart2 && checkGravityPart3
 
 public export
 checkGravityCosmologyLaws : Bool
 checkGravityCosmologyLaws =
-  checkGravityPart1 &&
-  checkGravityPart2 &&
-  law60VacuumSplitOk &&
+  checkGravityStaticLaws &&
   checkLaw60_Live3p1DCosmicGenesis

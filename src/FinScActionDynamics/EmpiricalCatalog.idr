@@ -84,18 +84,71 @@ cosmicInflationSpectralIndex =
   , MkProportion 9607 10000
   , MkProportion 9691 10000 )
 
+||| General Relativity Mercury Perihelion Precession: `42.9799(9)` arcsec/century.
+public export
+mercuryPerihelionPrecessionArcsec : EmpiricalInterval
+mercuryPerihelionPrecessionArcsec =
+  ( MkProportion 429799 10000
+  , MkProportion 429790 10000
+  , MkProportion 429808 10000 )
+
+||| Relativistic White-Dwarf Chandrasekhar Mass Limit: `1.435(25) M_sun`.
+public export
+chandrasekharSolarMassLimit : EmpiricalInterval
+chandrasekharSolarMassLimit =
+  ( MkProportion 1435 1000
+  , MkProportion 1410 1000
+  , MkProportion 1460 1000 )
+
+||| CODATA 2022 Superconducting Magnetic Flux Quantum `Phi_0 = h / (2e)` in `10^-15 Wb`.
+public export
+superconductingFluxQuantumWb15 : EmpiricalInterval
+superconductingFluxQuantumWb15 =
+  ( MkProportion 2067833848 1000000000
+  , MkProportion 2067833847 1000000000
+  , MkProportion 2067833849 1000000000 )
+
+||| Fermilab / PDG 2024 Muon Anomalous Magnetic Moment `a_mu = 116592059(22) x 10^-11`.
+public export
+muonAnomalousMagneticMoment : EmpiricalInterval
+muonAnomalousMagneticMoment =
+  ( MkProportion 116592059 100000000000
+  , MkProportion 116592037 100000000000
+  , MkProportion 116592081 100000000000 )
+
+||| Parallel-Plate Casimir Pressure Distance Exponent: `4.00(5)`.
+public export
+casimirForceDistanceExponent : EmpiricalInterval
+casimirForceDistanceExponent =
+  ( MkProportion 400 100
+  , MkProportion 395 100
+  , MkProportion 405 100 )
+
 --------------------------------------------------------------------------------
 -- COMPILE-TIME QTT 0 INTERVAL AUDITS
 --------------------------------------------------------------------------------
 
 public export
-empiricalIntervalsValidOk : Bool
-empiricalIntervalsValidOk =
+empiricalIntervalsPart1Ok : Bool
+empiricalIntervalsPart1Ok =
   isValidEmpiricalInterval protonElectronMassRatio &&
   isValidEmpiricalInterval muonElectronMassRatio &&
   isValidEmpiricalInterval inverseFineStructureConstant &&
   isValidEmpiricalInterval electroweakBosonMassRatio &&
   isValidEmpiricalInterval cosmicInflationSpectralIndex
+
+public export
+empiricalIntervalsPart2Ok : Bool
+empiricalIntervalsPart2Ok =
+  isValidEmpiricalInterval mercuryPerihelionPrecessionArcsec &&
+  isValidEmpiricalInterval chandrasekharSolarMassLimit &&
+  isValidEmpiricalInterval superconductingFluxQuantumWb15 &&
+  isValidEmpiricalInterval muonAnomalousMagneticMoment &&
+  isValidEmpiricalInterval casimirForceDistanceExponent
+
+public export
+empiricalIntervalsValidOk : Bool
+empiricalIntervalsValidOk = empiricalIntervalsPart1Ok && empiricalIntervalsPart2Ok
 
 public export
 0 prfEmpiricalCatalogIntervalsValid : FinScActionDynamics.EmpiricalCatalog.empiricalIntervalsValidOk = True
@@ -107,7 +160,8 @@ empiricalZeroErrorAtNominalOk =
   withinEmpiricalInterval (fst protonElectronMassRatio) protonElectronMassRatio &&
   (relativeErrorProp (fst inverseFineStructureConstant) inverseFineStructureConstant == MkProportion 0 1) &&
   (quadranceErrorProp (fst cosmicInflationSpectralIndex) cosmicInflationSpectralIndex == MkProportion 0 1) &&
-  matchesWithinTolerance (MkProportion 965 1000) cosmicInflationSpectralIndex (MkProportion 1 100)
+  matchesWithinTolerance (MkProportion 965 1000) cosmicInflationSpectralIndex (MkProportion 1 100) &&
+  withinEmpiricalInterval (MkProportion 4 1) casimirForceDistanceExponent
 
 public export
 0 prfEmpiricalZeroErrorAtNominal : FinScActionDynamics.EmpiricalCatalog.empiricalZeroErrorAtNominalOk = True

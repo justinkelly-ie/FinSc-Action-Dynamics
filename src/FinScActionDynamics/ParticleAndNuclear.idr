@@ -1,6 +1,7 @@
 module FinScActionDynamics.ParticleAndNuclear
 
 import FinScPhysics
+import FinScActionDynamics.EmpiricalCatalog
 
 %default total
 
@@ -58,6 +59,30 @@ law42HiggsMassOk =
 public export
 0 prfLaw42_HiggsVacuumMinimumAndWBosonMass : FinScActionDynamics.ParticleAndNuclear.law42HiggsMassOk = True
 prfLaw42_HiggsVacuumMinimumAndWBosonMass = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 42B: 1-LOOP SCHWINGER MAGNETIC ANOMALY & FERMILAB CONSISTENCY
+--------------------------------------------------------------------------------
+
+public export
+schwingerMagneticAnomalyProp : (alphaProp, twoPiProp : Proportion) -> Proportion
+schwingerMagneticAnomalyProp = divProportion
+
+public export
+diracLandegFactorProp : Proportion -> Proportion
+diracLandegFactorProp a = mulProportion (MkProportion 2 1) (addProportion (MkProportion 1 1) a)
+
+public export
+law42bSchwingerMagneticAnomalyOk : Bool
+law42bSchwingerMagneticAnomalyOk =
+  let a1 = schwingerMagneticAnomalyProp (MkProportion 1 137) (MkProportion 44 7)
+  in (a1 == MkProportion 7 6028) &&
+     propGt (diracLandegFactorProp a1) (MkProportion 2 1) &&
+     matchesWithinTolerance a1 muonAnomalousMagneticMoment (MkProportion 1 100)
+
+public export
+0 prfLaw42b_SchwingerMagneticAnomalyAndFermilabConsistency : FinScActionDynamics.ParticleAndNuclear.law42bSchwingerMagneticAnomalyOk = True
+prfLaw42b_SchwingerMagneticAnomalyAndFermilabConsistency = Refl
 
 --------------------------------------------------------------------------------
 -- LAW 43: CKM QUARK FLAVOR MIXING UNITARITY (`isMagicBoxOn`)
@@ -161,6 +186,141 @@ public export
 prfLaw46_QCDStringTensionAndReggeTrajectoryLinearity = Refl
 
 --------------------------------------------------------------------------------
+-- LAW 46B: SU(3) COLOR-SINGLET CONFINEMENT & EQUILATERAL COLOR SPREAD
+--------------------------------------------------------------------------------
+
+||| True iff all three `Fin 3` color charges `(R, G, B)` have equal net multiplicity
+||| (`[]` vacuum, `q_c - q_c` mesons, `{1, 1, 1}` baryons, `{-1, -1, -1}` antibaryons, multiquarks).
+public export
+isColorSingletBox : Box BoxInt (Fin 3) -> Bool
+isColorSingletBox c =
+  let r = lookupBox FZ c
+      g = lookupBox (FS FZ) c
+      b = lookupBox (FS (FS FZ)) c
+  in (r == g) && (g == b)
+
+public export
+law46bColorSingletConfinementOk : Bool
+law46bColorSingletConfinementOk =
+  let meson   = singletonBox (the (Fin 3) FZ) 1 <+> singletonBox (the (Fin 3) FZ) (-1)
+      baryon  = fromSeqBox {n = 3} [1, 1, 1]
+      antiBar = fromSeqBox {n = 3} [-1, -1, -1]
+      penta   = baryon <+> singletonBox (the (Fin 3) (FS (FS FZ))) 1 <+> singletonBox (the (Fin 3) (FS (FS FZ))) (-1)
+      quark   = singletonBox (the (Fin 3) FZ) 1
+      diquark = fromSeqBox {n = 3} [1, 1, 0]
+  in isColorSingletBox BoxLeaf &&
+     isColorSingletBox meson &&
+     isColorSingletBox baryon &&
+     isColorSingletBox antiBar &&
+     isColorSingletBox penta &&
+     not (isColorSingletBox quark) &&
+     not (isColorSingletBox diquark) &&
+     isTripleSpreadClosed (MkProportion 3 4) (MkProportion 3 4) (MkProportion 3 4)
+
+public export
+0 prfLaw46b_ColorSingletConfinementAndTripleSpreadClosure : FinScActionDynamics.ParticleAndNuclear.law46bColorSingletConfinementOk = True
+prfLaw46b_ColorSingletConfinementAndTripleSpreadClosure = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 46C: CONSTITUENT MULTIQUARK VALENCE ALGEBRA (MESON, BARYON, X(3872), P_c^+)
+--------------------------------------------------------------------------------
+
+||| Quark electric charges in units of `e / 3` across `(u, d, c, s, t, b)`.
+public export
+quarkFlavorChargeThirds : Box BoxInt (Fin 6)
+quarkFlavorChargeThirds = fromSeqBox {n = 6} [2, -1, 2, -1, 2, -1]
+
+||| Total constituent quark + antiquark count in `Box (Box BoxInt (Fin 6)) (Fin 2)` (`FZ`: quarks, `FS FZ`: antiquarks).
+public export
+constituentQuarkCount : Box (Box BoxInt (Fin 6)) (Fin 2) -> BoxInt
+constituentQuarkCount h = totalMassBox (lookupBox FZ h) + totalMassBox (lookupBox (FS FZ) h)
+
+||| Net valence flavor box obtained by cancelling quark/antiquark pairs (`[+1, -1] = []`).
+public export
+netValenceFlavor : Box (Box BoxInt (Fin 6)) (Fin 2) -> Box BoxInt (Fin 6)
+netValenceFlavor h = subM (lookupBox FZ h) (lookupBox (FS FZ) h)
+
+public export
+hadronChargeThirds : Box (Box BoxInt (Fin 6)) (Fin 2) -> BoxInt
+hadronChargeThirds h = quarkFlavorChargeThirds <.> netValenceFlavor h
+
+public export
+hadronBaryonThirds : Box (Box BoxInt (Fin 6)) (Fin 2) -> BoxInt
+hadronBaryonThirds h = totalMassBox (netValenceFlavor h)
+
+public export
+protonFlavorBox : Box (Box BoxInt (Fin 6)) (Fin 2)
+protonFlavorBox = fromListNestedBox [(FZ, FZ, 2), (FZ, FS FZ, 1)]
+
+public export
+pionPlusFlavorBox : Box (Box BoxInt (Fin 6)) (Fin 2)
+pionPlusFlavorBox = fromListNestedBox [(FZ, FZ, 1), (FS FZ, FS FZ, 1)]
+
+public export
+tetraquarkX3872Box : Box (Box BoxInt (Fin 6)) (Fin 2)
+tetraquarkX3872Box =
+  fromListNestedBox
+    [ (FZ, FZ, 1), (FZ, FS (FS FZ), 1)
+    , (FS FZ, FZ, 1), (FS FZ, FS (FS FZ), 1)
+    ]
+
+public export
+pentaquarkPcPlusBox : Box (Box BoxInt (Fin 6)) (Fin 2)
+pentaquarkPcPlusBox =
+  fromListNestedBox
+    [ (FZ, FZ, 2), (FZ, FS FZ, 1), (FZ, FS (FS FZ), 1)
+    , (FS FZ, FS (FS FZ), 1)
+    ]
+
+public export
+law46cMultiquarkValenceOk : Bool
+law46cMultiquarkValenceOk =
+  (constituentQuarkCount protonFlavorBox == 3) &&
+  (constituentQuarkCount pionPlusFlavorBox == 2) &&
+  (constituentQuarkCount tetraquarkX3872Box == 4) &&
+  (constituentQuarkCount pentaquarkPcPlusBox == 5) &&
+  (netValenceFlavor tetraquarkX3872Box == BoxLeaf) &&
+  (netValenceFlavor pentaquarkPcPlusBox == netValenceFlavor protonFlavorBox) &&
+  (hadronChargeThirds tetraquarkX3872Box == 0) &&
+  (hadronBaryonThirds tetraquarkX3872Box == 0) &&
+  (hadronChargeThirds pentaquarkPcPlusBox == 3) &&
+  (hadronBaryonThirds pentaquarkPcPlusBox == 3)
+
+public export
+0 prfLaw46c_MultiquarkValenceTetraquarkAndPentaquark : FinScActionDynamics.ParticleAndNuclear.law46cMultiquarkValenceOk = True
+prfLaw46c_MultiquarkValenceTetraquarkAndPentaquark = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 46D: UNIVERSAL MANDELSTAM 2-TO-2 SCATTERING SUM & 2D VS 3D SPATIAL BUCKLING
+--------------------------------------------------------------------------------
+
+||| Returns `(s, t, u, p4)` for 2-to-2 scattering with `p4 = p1 + p2 - p3` over any ring `r`.
+public export
+mandelstamChannels : (Num r, Neg r) => (p1, p2, p3 : r) -> (r, r, r, r)
+mandelstamChannels p1 p2 p3 =
+  let p4 = p1 + p2 - p3
+      s  = (p1 + p2) * (p1 + p2)
+      t  = (p1 - p3) * (p1 - p3)
+      u  = (p1 - p4) * (p1 - p4)
+  in (s, t, u, p4)
+
+public export
+law46dMandelstamAndSpatialBucklingOk : Bool
+law46dMandelstamAndSpatialBucklingOk =
+  let p1 = polyVar {n = 3} FZ
+      p2 = polyVar {n = 3} (FS FZ)
+      p3 = polyVar {n = 3} (FS (FS FZ))
+      mandelOk = case mandelstamChannels p1 p2 p3 of
+                   (s, t, u, p4) => (s + t + u) == (p1 * p1 + p2 * p2 + p3 * p3 + p4 * p4)
+      abelian2D = commutatorNested (dihedron 3 1 0 0) (dihedron 2 5 0 0) == BoxLeaf
+      buckled3D = commutatorNested quatUnitI quatUnitJ == scaleM (MkBoxInt 2) quatUnitK
+  in mandelOk && abelian2D && buckled3D
+
+public export
+0 prfLaw46d_UniversalMandelstamSumAndSpatialBuckling : FinScActionDynamics.ParticleAndNuclear.law46dMandelstamAndSpatialBucklingOk = True
+prfLaw46d_UniversalMandelstamSumAndSpatialBuckling = Refl
+
+--------------------------------------------------------------------------------
 -- LAW 47: CONSTRUCTIVE BARYOGENESIS PAIR ANNIHILATION & ASYMMETRY
 --------------------------------------------------------------------------------
 
@@ -209,6 +369,46 @@ public export
 prfLaw48_TripleAlphaCarbon12NucleonBalance = Refl
 
 --------------------------------------------------------------------------------
+-- LAW 48B: STELLAR ALPHA-LADDER NUCLEOSYNTHESIS (C-12 -> O-16 -> NE-20 -> MG-24)
+--------------------------------------------------------------------------------
+
+public export
+alphaClusterBox : Box BoxInt (Fin 2)
+alphaClusterBox = fromSeqBox {n = 2} [2, 2]
+
+public export
+nuclideMassNumber : Box BoxInt (Fin 2) -> BoxInt
+nuclideMassNumber = totalMassBox
+
+public export
+nuclideIsospinDiff : Box BoxInt (Fin 2) -> BoxInt
+nuclideIsospinDiff nuc = lookupBox (FS FZ) nuc - lookupBox FZ nuc
+
+public export
+fuseAlphaSteps : Nat -> Box BoxInt (Fin 2) -> Box BoxInt (Fin 2)
+fuseAlphaSteps steps nuc = nuc <+> scaleM (the BoxInt (cast steps)) alphaClusterBox
+
+public export
+law48bAlphaLadderOk : Bool
+law48bAlphaLadderOk =
+  let c12  = fuseAlphaSteps 3 BoxLeaf
+      o16  = fuseAlphaSteps 1 c12
+      ne20 = fuseAlphaSteps 2 c12
+      mg24 = fuseAlphaSteps 3 c12
+  in (c12 == fromSeqBox {n = 2} [6, 6]) &&
+     (nuclideMassNumber o16 == 16) &&
+     (nuclideMassNumber ne20 == 20) &&
+     (nuclideMassNumber mg24 == 24) &&
+     (nuclideIsospinDiff c12 == 0) &&
+     (nuclideIsospinDiff o16 == 0) &&
+     (nuclideIsospinDiff ne20 == 0) &&
+     (nuclideIsospinDiff mg24 == 0)
+
+public export
+0 prfLaw48b_AlphaLadderNucleosynthesisAndIsospinBalance : FinScActionDynamics.ParticleAndNuclear.law48bAlphaLadderOk = True
+prfLaw48b_AlphaLadderNucleosynthesisAndIsospinBalance = Refl
+
+--------------------------------------------------------------------------------
 -- LAW 49: IRON-56 PEAK NUCLEAR BINDING PER NUCLEON
 --------------------------------------------------------------------------------
 
@@ -233,6 +433,32 @@ law49Iron56PeakOk =
 public export
 0 prfLaw49_Iron56PeakBindingDominance : FinScActionDynamics.ParticleAndNuclear.law49Iron56PeakOk = True
 prfLaw49_Iron56PeakBindingDominance = Refl
+
+--------------------------------------------------------------------------------
+-- LAW 49B: CUBIC NUCLEAR SHELL BINDING POLYNUMBER & MARGINAL SEPARATION
+--------------------------------------------------------------------------------
+
+public export
+nuclearShellBindingPoly : (cVol, cSurf, cPair : BoxInt) -> PolyNumber
+nuclearShellBindingPoly cVol cSurf cPair =
+  singletonRecBox (scalarKeyRecBox 1) cPair +
+  singletonRecBox (scalarKeyRecBox 2) (negate cSurf) +
+  singletonRecBox (scalarKeyRecBox 3) cVol
+
+public export
+law49bNuclearShellPolyOk : Bool
+law49bNuclearShellPolyOk =
+  let p = nuclearShellBindingPoly 16 18 2
+  in isPolyNumber p &&
+     (polyDegree p == 3) &&
+     (evalPolyAt p (MkBoxInt 1) == 0) &&
+     (evalPolyAt p (MkBoxInt 2) == 60) &&
+     (evalPolyAt p (MkBoxInt 3) == 276) &&
+     (evalPolyAt (derivePoly p) (MkBoxInt 2) == 122)
+
+public export
+0 prfLaw49b_NuclearShellBindingPolyAndMarginalSeparation : FinScActionDynamics.ParticleAndNuclear.law49bNuclearShellPolyOk = True
+prfLaw49b_NuclearShellBindingPolyAndMarginalSeparation = Refl
 
 --------------------------------------------------------------------------------
 -- LAW 50: MACROMOLECULAR HOMOCHIRALITY & PEPTIDE CONDENSATION
@@ -305,18 +531,27 @@ prfLaw51_OregonatorAutocatalyticOscillationSwitch = Refl
 public export
 checkParticlePart1 : Bool
 checkParticlePart1 =
-  law41ChiralAnomalyOk && law42HiggsMassOk && law43CKMUnitarityOk && law44JarlskogOk
+  law41ChiralAnomalyOk && law42HiggsMassOk && law42bSchwingerMagneticAnomalyOk &&
+  law43CKMUnitarityOk && law44JarlskogOk
 
 public export
 checkParticlePart2 : Bool
 checkParticlePart2 =
-  law45NeutrinoPMNSOk && law46QCDReggeOk && law47BaryogenesisOk && law48TripleAlphaOk
+  law45NeutrinoPMNSOk && law46QCDReggeOk && law46bColorSingletConfinementOk &&
+  law46cMultiquarkValenceOk && law46dMandelstamAndSpatialBucklingOk
 
 public export
 checkParticlePart3 : Bool
 checkParticlePart3 =
-  law49Iron56PeakOk && law50HomochiralityOk && law51OregonatorOk
+  law47BaryogenesisOk && law48TripleAlphaOk && law48bAlphaLadderOk &&
+  law49Iron56PeakOk && law49bNuclearShellPolyOk
+
+public export
+checkParticlePart4 : Bool
+checkParticlePart4 =
+  law50HomochiralityOk && law51OregonatorOk
 
 public export
 checkParticleNuclearLaws : Bool
-checkParticleNuclearLaws = checkParticlePart1 && checkParticlePart2 && checkParticlePart3
+checkParticleNuclearLaws =
+  checkParticlePart1 && checkParticlePart2 && checkParticlePart3 && checkParticlePart4

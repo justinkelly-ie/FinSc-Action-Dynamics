@@ -17,7 +17,7 @@ modules = FinScActionDynamics.ActionMechanics
         , FinScActionDynamics.ThermodynamicsAndInfo
         , FinScActionDynamics.QuantumAndSpin
         , FinScActionDynamics.CondensedAndLattice
+        , FinScActionDynamics.EmpiricalCatalog
         , FinScActionDynamics.ParticleAndNuclear
         , FinScActionDynamics.GravityAndCosmology
-        , FinScActionDynamics.EmpiricalCatalog
         , FinScActionDynamics

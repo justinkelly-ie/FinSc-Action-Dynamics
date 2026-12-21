@@ -28,7 +28,7 @@ checkLawsPart2 =
   checkGravityCosmologyLaws &&
   checkEmpiricalCatalog
 
-||| Runs the complete 80-law and empirical benchmark verification check.
+||| Runs the complete 90-law and empirical benchmark verification check.
 public export
 checkAllPhysicsLaws : Bool
 checkAllPhysicsLaws = checkLawsPart1 && checkLawsPart2
