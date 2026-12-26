@@ -151,19 +151,23 @@ emFieldMatrix2x2 er es bz =
 public export
 law09dRelativisticEMBoostOk : Bool
 law09dRelativisticEMBoostOk =
-  let erP = polyVar {n = 3} FZ
-      esP = polyVar {n = 3} (FS FZ)
-      bzP = polyVar {n = 3} (FS (FS FZ))
-      wP  = emFieldMatrix2x2 erP esP bzP
-      w0  = emFieldMatrix2x2 (MkBoxInt 3) (MkBoxInt 4) (MkBoxInt 6)
-      b   : Box (Box BoxInt (Fin 2)) (Fin 2)
-      b   = fromListNestedBox [(FZ, FZ, MkBoxInt 2), (FZ, FS FZ, MkBoxInt 1), (FS FZ, FZ, MkBoxInt 3), (FS FZ, FS FZ, MkBoxInt 2)]
-      wB  = composeNested b (composeNested w0 (adjugateOn (FZ, FS FZ) b))
+  let erP   = polyVar {n = 4} FZ
+      esP   = polyVar {n = 4} (FS FZ)
+      bzP   = polyVar {n = 4} (FS (FS FZ))
+      betaP = polyVar {n = 4} (FS (FS (FS FZ)))
+      wP    = emFieldMatrix2x2 erP esP bzP
+      bP    = fromListNestedBox
+                [ (FZ, FZ, fromInteger 1)
+                , (FZ, FS FZ, betaP)
+                , (FS FZ, FZ, fromInteger 0)
+                , (FS FZ, FS FZ, fromInteger 1)
+                ]
+      wBoosted = composeRingNested bP (composeRingNested wP (adjugateOn (FZ, FS FZ) bP))
   in (traceNested wP == BoxLeaf) &&
      (detOn (finSupportBox 2) wP == (bzP * bzP - erP * erP - esP * esP)) &&
-     (detOn (finSupportBox 2) b == 1) &&
-     (traceNested wB == 0) &&
-     (detOn (finSupportBox 2) wB == detOn (finSupportBox 2) w0)
+     (detOn (finSupportBox 2) bP == fromInteger 1) &&
+     (traceNested wBoosted == BoxLeaf) &&
+     (detOn (finSupportBox 2) wBoosted == detOn (finSupportBox 2) wP)
 
 public export
 0 prfLaw09d_RelativisticEMMatrixInvariantAndBoost : FinScActionDynamics.ElectromagnetismAndWaves.law09dRelativisticEMBoostOk = True
@@ -186,22 +190,24 @@ opticalPropagationNested phi =
     [(FZ, FZ, fromInteger 1), (FZ, FS FZ, negate phi), (FS FZ, FZ, phi), (FS FZ, FS FZ, fromInteger 1)]
 
 public export
-opticalStackNested : List (BoxInt, BoxInt, BoxInt) -> Box (Box BoxInt (Fin 2)) (Fin 2)
+opticalStackNested : (Num r, Neg r, ZeroGroup r) => List (r, r, r) -> Box (Box r (Fin 2)) (Fin 2)
 opticalStackNested =
   foldl (\acc, (n1, n2, phi) =>
-           composeNested acc (composeNested (dielectricInterfaceNested n1 n2) (opticalPropagationNested phi)))
-        (idNestedOn (finSupportBox 2))
+           composeRingNested acc (composeRingNested (dielectricInterfaceNested n1 n2) (opticalPropagationNested phi)))
+        (ringIdNestedOn (finSupportBox 2))
 
 public export
 law09eOpticalTransferStackOk : Bool
 law09eOpticalTransferStackOk =
-  let n1P  = polyVar {n = 3} FZ
-      n2P  = polyVar {n = 3} (FS FZ)
-      phiP = polyVar {n = 3} (FS (FS FZ))
-      stk  = opticalStackNested [(1, 2, 1), (2, 3, 2)]
-  in (detOn (finSupportBox 2) (dielectricInterfaceNested n1P n2P) == fromInteger 4 * n1P * n2P) &&
-     (detOn (finSupportBox 2) (opticalPropagationNested phiP) == fromInteger 1 + phiP * phiP) &&
-     (detOn (finSupportBox 2) stk == (4 * 1 * 2 * (1 + 1)) * (4 * 2 * 3 * (1 + 4)))
+  let x0P      = polyVar {n = 3} FZ
+      x1P      = polyVar {n = 3} (FS FZ)
+      x2P      = polyVar {n = 3} (FS (FS FZ))
+      stk1P    = opticalStackNested [(x0P, x1P, x2P)]
+      stk2IfcP = opticalStackNested [(x0P, x1P, fromInteger 0), (x1P, x2P, fromInteger 0)]
+  in (detOn (finSupportBox 2) (dielectricInterfaceNested x0P x1P) == fromInteger 4 * x0P * x1P) &&
+     (detOn (finSupportBox 2) (opticalPropagationNested x2P) == fromInteger 1 + x2P * x2P) &&
+     (detOn (finSupportBox 2) stk1P == fromInteger 4 * x0P * x1P * (fromInteger 1 + x2P * x2P)) &&
+     (detOn (finSupportBox 2) stk2IfcP == fromInteger 16 * x0P * x1P * x1P * x2P)
 
 public export
 0 prfLaw09e_DielectricTransferDeterminantUniversal : FinScActionDynamics.ElectromagnetismAndWaves.law09eOpticalTransferStackOk = True
@@ -212,27 +218,30 @@ prfLaw09e_DielectricTransferDeterminantUniversal = Refl
 --------------------------------------------------------------------------------
 
 public export
-ttMetricShearBox : (hPlus, hCross : BoxInt) -> Box (Box BoxInt (Fin 2)) (Fin 2)
+ttMetricShearBox : (Num r, Neg r, ZeroGroup r) => (hPlus, hCross : r) -> Box (Box r (Fin 2)) (Fin 2)
 ttMetricShearBox hPlus hCross =
   fromListNestedBox
     [(FZ, FZ, hPlus), (FS FZ, FS FZ, negate hPlus), (FZ, FS FZ, hCross), (FS FZ, FZ, hCross)]
 
 public export
-dAlembertResidual : (laplacianH, d2tH : BoxInt) -> BoxInt
+dAlembertResidual : Neg r => (laplacianH, d2tH : r) -> r
 dAlembertResidual laplacianH d2tH = laplacianH - d2tH
 
 public export
-quadrupolePowerLoss : (qTripleDot : BoxInt) -> BoxInt
+quadrupolePowerLoss : (Num r, Neg r) => (qTripleDot : r) -> r
 quadrupolePowerLoss qTripleDot = negate (qTripleDot * qTripleDot)
 
 public export
 law10GravWaveOk : Bool
 law10GravWaveOk =
-  let h = ttMetricShearBox 7 (-3)
-  in (traceNested h == 0) &&
-     isSymNested h &&
-     (dAlembertResidual 9 9 == 0) &&
-     (quadrupolePowerLoss 5 == (-25))
+  let hPlusP  = polyVar {n = 3} FZ
+      hCrossP = polyVar {n = 3} (FS FZ)
+      waveP   = polyVar {n = 3} (FS (FS FZ))
+      hP      = ttMetricShearBox hPlusP hCrossP
+  in (traceNested hP == BoxLeaf) &&
+     isSymNested hP &&
+     (dAlembertResidual waveP waveP == BoxLeaf) &&
+     (quadrupolePowerLoss waveP + waveP * waveP == BoxLeaf)
 
 public export
 0 prfLaw10_TracelessGravitationalWaveAndQuadrupoleLoss : FinScActionDynamics.ElectromagnetismAndWaves.law10GravWaveOk = True
