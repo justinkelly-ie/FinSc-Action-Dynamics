@@ -10,34 +10,29 @@ import FinScPhysics
 
 public export
 helmholtzFreeEnergyBox :
-  Ord k =>
-  (temp : BoxInt) ->
-  (uWeights, sWeights, sectorCounts : Box BoxInt k) ->
-  BoxInt
+  (Ord k, ZeroGroup r, Num r) =>
+  (temp : r) ->
+  (uWeights, sWeights, sectorCounts : Box r k) ->
+  r
 helmholtzFreeEnergyBox temp uWeights sWeights sectorCounts =
-  subM uWeights (scaleM temp sWeights) <.> sectorCounts
+  dotRingBox (subBox uWeights (mapPruneBox (temp *) sWeights)) sectorCounts
 
 public export
 law15HelmholtzOk : Bool
 law15HelmholtzOk =
-  let t  = polyVar {n = 5} FZ
-      u1 = polyVar {n = 5} (FS FZ)
-      u2 = polyVar {n = 5} (FS (FS FZ))
-      s1 = polyVar {n = 5} (FS (FS (FS FZ)))
-      n1 = polyVar {n = 5} (FS (FS (FS (FS FZ))))
-      uW1 : Box BoxInt (Fin 2)
-      uW1 = fromSeqBox {n = 2} [3, 5]
-      uW2 : Box BoxInt (Fin 2)
-      uW2 = fromSeqBox {n = 2} [7, 11]
-      sW  : Box BoxInt (Fin 2)
-      sW  = fromSeqBox {n = 2} [2, 1]
-      cnt : Box BoxInt (Fin 2)
-      cnt = fromSeqBox {n = 2} [4, 6]
-  in (((u1 + u2) - t * (s1 + s1)) * n1 == (u1 - t * s1) * n1 + (u2 - t * s1) * n1) &&
-     (helmholtzFreeEnergyBox 2 (addM uW1 uW2) (addM sW sW) cnt ==
-      helmholtzFreeEnergyBox 2 uW1 sW cnt + helmholtzFreeEnergyBox 2 uW2 sW cnt) &&
-     (helmholtzFreeEnergyBox 2 uW1 (scaleM (MkBoxInt 3) sW) cnt ==
-      helmholtzFreeEnergyBox 6 uW1 sW cnt)
+  let t   = polyVar {n = 5} FZ
+      u1  = polyVar {n = 5} (FS FZ)
+      u2  = polyVar {n = 5} (FS (FS FZ))
+      s1  = polyVar {n = 5} (FS (FS (FS FZ)))
+      n1  = polyVar {n = 5} (FS (FS (FS (FS FZ))))
+      uW1 = singletonBox (the (Fin 1) FZ) u1
+      uW2 = singletonBox (the (Fin 1) FZ) u2
+      sW  = singletonBox (the (Fin 1) FZ) s1
+      cnt = singletonBox (the (Fin 1) FZ) n1
+  in (helmholtzFreeEnergyBox t (uW1 <+> uW2) (sW <+> sW) cnt ==
+      helmholtzFreeEnergyBox t uW1 sW cnt + helmholtzFreeEnergyBox t uW2 sW cnt) &&
+     (helmholtzFreeEnergyBox t uW1 (mapPruneBox (n1 *) sW) cnt ==
+      helmholtzFreeEnergyBox (t * n1) uW1 sW cnt)
 
 public export
 0 prfLaw15_HelmholtzFreeEnergyLinearity : FinScActionDynamics.ThermodynamicsAndInfo.law15HelmholtzOk = True
@@ -74,7 +69,7 @@ prfLaw15b_FreeEnergyPolyEvaluationAndEntropyDerivative = Refl
 --------------------------------------------------------------------------------
 
 public export
-freeEnergyDelta : (temp, uBefore, sBefore, uAfter, sAfter : BoxInt) -> BoxInt
+freeEnergyDelta : (Num r, Neg r) => (temp, uBefore, sBefore, uAfter, sAfter : r) -> r
 freeEnergyDelta temp u0 s0 u1 s1 = (u1 - temp * s1) - (u0 - temp * s0)
 
 public export
@@ -86,21 +81,28 @@ isFreeEnergyCascadeMonotone temp ((u0, s0) :: (u1, s1) :: rest) =
   isFreeEnergyCascadeMonotone temp ((u1, s1) :: rest)
 
 public export
-cascadeFreeEnergyDrop : (temp : BoxInt) -> List (BoxInt, BoxInt) -> BoxInt
-cascadeFreeEnergyDrop _    []                         = MkBoxInt 0
-cascadeFreeEnergyDrop _    [_]                        = MkBoxInt 0
+cascadeFreeEnergyDrop : (ZeroGroup r, Num r, Neg r) => (temp : r) -> List (r, r) -> r
+cascadeFreeEnergyDrop _    []                         = zeroWeight
+cascadeFreeEnergyDrop _    [_]                        = zeroWeight
 cascadeFreeEnergyDrop temp ((u0, s0) :: (u1, s1) :: rest) =
   freeEnergyDelta temp u0 s0 u1 s1 + cascadeFreeEnergyDrop temp ((u1, s1) :: rest)
 
 public export
 law15cEntropicCascadeOk : Bool
 law15cEntropicCascadeOk =
-  let traj : List (BoxInt, BoxInt)
-      traj = [(100, 2), (90, 5), (85, 8)]
-  in isFreeEnergyCascadeMonotone 4 traj &&
-     not (isFreeEnergyCascadeMonotone 4 [(85, 8), (100, 2)]) &&
-     (cascadeFreeEnergyDrop 4 traj == freeEnergyDelta 4 100 2 85 8) &&
-     (cascadeFreeEnergyDrop 4 traj == MkBoxInt (-39))
+  let tP    = polyVar {n = 7} FZ
+      u0P   = polyVar {n = 7} (FS FZ)
+      s0P   = polyVar {n = 7} (FS (FS FZ))
+      u1P   = polyVar {n = 7} (FS (FS (FS FZ)))
+      s1P   = polyVar {n = 7} (FS (FS (FS (FS FZ))))
+      u2P   = polyVar {n = 7} (FS (FS (FS (FS (FS FZ)))))
+      s2P   = polyVar {n = 7} (FS (FS (FS (FS (FS (FS FZ))))))
+      trajP = [(u0P, s0P), (u1P, s1P), (u2P, s2P)]
+      traj  : List (BoxInt, BoxInt)
+      traj  = [(100, 2), (90, 5), (85, 8)]
+  in (cascadeFreeEnergyDrop tP trajP == freeEnergyDelta tP u0P s0P u2P s2P) &&
+     isFreeEnergyCascadeMonotone 4 traj &&
+     not (isFreeEnergyCascadeMonotone 4 [(85, 8), (100, 2)])
 
 public export
 0 prfLaw15c_MonotoneFreeEnergyCascadeTelescoping : FinScActionDynamics.ThermodynamicsAndInfo.law15cEntropicCascadeOk = True
@@ -111,7 +113,7 @@ prfLaw15c_MonotoneFreeEnergyCascadeTelescoping = Refl
 --------------------------------------------------------------------------------
 
 public export
-dissipatedWork : (avgW, deltaF : BoxInt) -> BoxInt
+dissipatedWork : Neg r => (avgW, deltaF : r) -> r
 dissipatedWork avgW deltaF = avgW - deltaF
 
 public export
@@ -126,8 +128,10 @@ jarzynskiEnsembleRatio workSpec fug =
 public export
 law16JarzynskiOk : Bool
 law16JarzynskiOk =
-  let spec = 1 + 2 * polyX + polyX * polyX
-  in (dissipatedWork 100 75 == 25) &&
+  let dfP   = polyVar {n = 2} FZ
+      dissP = polyVar {n = 2} (FS FZ)
+      spec  = 1 + 2 * polyX + polyX * polyX
+  in (dissipatedWork (dfP + dissP) dfP == dissP) &&
      (fluctuationDissipationWork 2 25 == 25) &&
      (jarzynskiEnsembleRatio spec (MkProportion 1 2) == MkProportion 1 1)
 
@@ -158,9 +162,9 @@ prfLaw16b_PartitionFactorizationAndMeanEnergyAdditivity = Refl
 --------------------------------------------------------------------------------
 
 public export
-isCrooksPathReversalValid : (wf, wb, df : BoxInt) -> Bool
+isCrooksPathReversalValid : (ZeroGroup r, Num r, Neg r) => (wf, wb, df : r) -> Bool
 isCrooksPathReversalValid wf wb df =
-  (wf + wb == 0) && ((wf == df) == (dissipatedWork wf df == 0))
+  isZero (wf + wb) && ((wf == df) == isZero (dissipatedWork wf df))
 
 public export
 crooksForwardBackwardRatio : (wf, df : Nat) -> Proportion -> Proportion
@@ -172,9 +176,11 @@ crooksForwardBackwardRatio wf df fug =
 public export
 law17CrooksOk : Bool
 law17CrooksOk =
-  isCrooksPathReversalValid 10 (-10) 10 &&
-  isCrooksPathReversalValid 15 (-15) 10 &&
-  (crooksForwardBackwardRatio 3 1 (MkProportion 2 1) == MkProportion 4 1)
+  let wfP = polyVar {n = 2} FZ
+      dfP = polyVar {n = 2} (FS FZ)
+  in isCrooksPathReversalValid wfP (negate wfP) wfP &&
+     isCrooksPathReversalValid wfP (negate wfP) dfP &&
+     (crooksForwardBackwardRatio 3 1 (MkProportion 2 1) == MkProportion 4 1)
 
 public export
 0 prfLaw17_CrooksFluctuationPathReversal : FinScActionDynamics.ThermodynamicsAndInfo.law17CrooksOk = True
@@ -185,22 +191,28 @@ prfLaw17_CrooksFluctuationPathReversal = Refl
 --------------------------------------------------------------------------------
 
 public export
-isOnsagerReciprocalBox : Ord k => Box (Box BoxInt k) k -> Bool
+isOnsagerReciprocalBox : (Ord k, ZeroGroup r) => Box (Box r k) k -> Bool
 isOnsagerReciprocalBox = isSymNested
 
 public export
-entropyProductionRateBox : Ord k => Box (Box BoxInt k) k -> Box BoxInt k -> BoxInt
-entropyProductionRateBox = metricQuadrance
+entropyProductionRateBox : (Ord k, ZeroGroup r, Num r) => Box (Box r k) k -> Box r k -> r
+entropyProductionRateBox = metricRingQuadrance
 
 public export
 law18OnsagerOk : Bool
 law18OnsagerOk =
-  let lMat : Box (Box BoxInt (Fin 2)) (Fin 2)
-      lMat = fromListNestedBox [(FZ, FZ, 4), (FZ, FS FZ, 2), (FS FZ, FZ, 2), (FS FZ, FS FZ, 3)]
-      xAff : Box BoxInt (Fin 2)
-      xAff = fromSeqBox {n = 2} [3, 1]
-  in isOnsagerReciprocalBox lMat &&
-     (entropyProductionRateBox lMat xAff == 51) &&
+  let l11P  = polyVar {n = 4} FZ
+      l12P  = polyVar {n = 4} (FS FZ)
+      x0P   = polyVar {n = 4} (FS (FS FZ))
+      x1P   = polyVar {n = 4} (FS (FS (FS FZ)))
+      lMatP = fromListNestedBox [(the (Fin 2) FZ, FZ, l11P), (FZ, FS FZ, l12P), (FS FZ, FZ, l12P), (FS FZ, FS FZ, l11P)]
+      xAffP = fromSeqBox {n = 2} [x0P, x1P]
+      lMat  : Box (Box BoxInt (Fin 2)) (Fin 2)
+      lMat  = fromListNestedBox [(FZ, FZ, 4), (FZ, FS FZ, 2), (FS FZ, FZ, 2), (FS FZ, FS FZ, 3)]
+      xAff  : Box BoxInt (Fin 2)
+      xAff  = fromSeqBox {n = 2} [3, 1]
+  in isOnsagerReciprocalBox lMatP &&
+     (entropyProductionRateBox lMatP xAffP == (l11P * (x0P * x0P + x1P * x1P) + fromInteger 2 * l12P * x0P * x1P)) &&
      (entropyProductionRateBox lMat xAff >= 0)
 
 public export
@@ -216,10 +228,11 @@ prfLaw18_OnsagerReciprocalAndPositiveEntropyProduction = Refl
 public export
 eraseRegisterBits :
   {n : Nat} ->
+  (Num r, Neg r) =>
   (reqBits : Nat) ->
-  (tScale : BoxInt) ->
-  (Box MultisetBit (Fin n), BoxInt, BoxInt) ->
-  (Box MultisetBit (Fin n), BoxInt, BoxInt)
+  (tScale : r) ->
+  (Box MultisetBit (Fin n), r, r) ->
+  (Box MultisetBit (Fin n), r, r)
 eraseRegisterBits reqBits tScale (reg, activeE, sinkE) =
   let (nextReg, erased) =
         foldBox (\i, b, (rAcc, rem) =>
@@ -229,18 +242,23 @@ eraseRegisterBits reqBits tScale (reg, activeE, sinkE) =
                 (reg, reqBits)
                 reg
       actualErased = minus reqBits erased
-      heat         = cast actualErased * tScale
+      heat         = fromInteger (natToInteger actualErased) * tScale
   in (nextReg, activeE - heat, sinkE + heat)
 
 public export
 law19LandauerOk : Bool
 law19LandauerOk =
-  let reg0 : Box MultisetBit (Fin 4)
-      reg0 = finSupportBox 4
-  in case eraseRegisterBits 2 5 (reg0, 30, 0) of
+  let tScaleP  = polyVar {n = 3} FZ
+      activeEP = polyVar {n = 3} (FS FZ)
+      sinkEP   = polyVar {n = 3} (FS (FS FZ))
+      reg0     : Box MultisetBit (Fin 4)
+      reg0     = finSupportBox 4
+  in case eraseRegisterBits 2 tScaleP (reg0, activeEP, sinkEP) of
        (reg1, e1, s1) =>
          (boxNonZeroCount reg1 == 2) &&
-         (e1 == 20) && (s1 == 10) && (e1 + s1 == 30)
+         (e1 == activeEP - fromInteger 2 * tScaleP) &&
+         (s1 == sinkEP + fromInteger 2 * tScaleP) &&
+         (e1 + s1 == activeEP + sinkEP)
 
 public export
 0 prfLaw19_LandauerErasureEnergyConservation : FinScActionDynamics.ThermodynamicsAndInfo.law19LandauerOk = True
@@ -324,20 +342,23 @@ prfLaw21_CallanSymanzikBetaDragAndFisherMetric = Refl
 --------------------------------------------------------------------------------
 
 public export
-coarseGrainPlaquetteBox : Box BoxInt (Fin 2, Fin 2) -> BoxInt
+coarseGrainPlaquetteBox : ZeroGroup r => Box r (Fin 2, Fin 2) -> r
 coarseGrainPlaquetteBox = totalMassBox
 
 public export
 law22RGPlaquetteOk : Bool
 law22RGPlaquetteOk =
-  let plaq : Box BoxInt (Fin 2, Fin 2)
-      plaq = fromListBox [((FZ, FZ), 3), ((FZ, FS FZ), 5), ((FS FZ, FZ), (-2)), ((FS FZ, FS FZ), 4)]
+  let p00  = polyVar {n = 4} FZ
+      p01  = polyVar {n = 4} (FS FZ)
+      p10  = polyVar {n = 4} (FS (FS FZ))
+      p11  = polyVar {n = 4} (FS (FS (FS FZ)))
+      plaq = fromListBox [((the (Fin 2) FZ, the (Fin 2) FZ), p00), ((FZ, FS FZ), p01), ((FS FZ, FZ), p10), ((FS FZ, FS FZ), p11)]
       dom  : Box BoxInt (Fin 4)
       dom  = tabulateFinBox (\_ => 1)
       rgOp : Box (Box BoxInt (Fin 4)) (Fin 4)
       rgOp = fromListNestedBox
                [ (FZ, FZ, 1), (FS FZ, FS FZ, 1), (FS (FS FZ), FS (FS FZ), 1), (FS (FS (FS FZ)), FS (FS (FS FZ)), 1) ]
-  in (coarseGrainPlaquetteBox plaq == 10) &&
+  in (coarseGrainPlaquetteBox plaq == (p00 + p01 + p10 + p11)) &&
      isMagicBoxOn dom 1 rgOp
 
 public export
@@ -349,26 +370,27 @@ prfLaw22_RGPlaquetteFluxInvariance = Refl
 --------------------------------------------------------------------------------
 
 public export
-trajectoryEnergyChange : List (BoxInt, BoxInt) -> BoxInt
-trajectoryEnergyChange []              = MkBoxInt 0
-trajectoryEnergyChange ((w, q) :: rest) = (w - q) + trajectoryEnergyChange rest
+trajectoryEnergyChange : (ZeroGroup r, Neg r) => List (r, r) -> r
+trajectoryEnergyChange []              = zeroWeight
+trajectoryEnergyChange ((w, q) :: rest) = addWeight (w - q) (trajectoryEnergyChange rest)
 
 public export
-multiBlockPlaquetteFlux : List (Box BoxInt (Fin 2, Fin 2)) -> BoxInt
-multiBlockPlaquetteFlux []          = MkBoxInt 0
-multiBlockPlaquetteFlux (b :: rest) = coarseGrainPlaquetteBox b + multiBlockPlaquetteFlux rest
+multiBlockPlaquetteFlux : ZeroGroup r => List (Box r (Fin 2, Fin 2)) -> r
+multiBlockPlaquetteFlux []          = zeroWeight
+multiBlockPlaquetteFlux (b :: rest) = addWeight (coarseGrainPlaquetteBox b) (multiBlockPlaquetteFlux rest)
 
 public export
 law22bFluctuationAndMultiBlockRGOk : Bool
 law22bFluctuationAndMultiBlockRGOk =
-  let cyc : List (BoxInt, BoxInt)
-      cyc = [(12, 5), (-3, 4), (6, 6)]
-      b1  : Box BoxInt (Fin 2, Fin 2)
-      b1  = fromListBox [((FZ, FZ), 3), ((FZ, FS FZ), 5), ((FS FZ, FZ), (-2)), ((FS FZ, FS FZ), 4)]
-      b2  : Box BoxInt (Fin 2, Fin 2)
-      b2  = fromListBox [((FZ, FZ), 1), ((FZ, FS FZ), (-2)), ((FS FZ, FZ), 6), ((FS FZ, FS FZ), 2)]
-  in (trajectoryEnergyChange cyc == MkBoxInt 0) &&
-     (multiBlockPlaquetteFlux [b1, b2] == coarseGrainPlaquetteBox (addM b1 b2))
+  let x0  = polyVar {n = 4} FZ
+      x1  = polyVar {n = 4} (FS FZ)
+      x2  = polyVar {n = 4} (FS (FS FZ))
+      x3  = polyVar {n = 4} (FS (FS (FS FZ)))
+      cyc = [(x0, x1), (x1, x2), (x2, x0)]
+      b1  = fromListBox [((the (Fin 2) FZ, the (Fin 2) FZ), x0), ((FZ, FS FZ), x1)]
+      b2  = fromListBox [((the (Fin 2) FZ, the (Fin 2) FZ), x2), ((FS FZ, FS FZ), x3)]
+  in (trajectoryEnergyChange cyc == BoxLeaf) &&
+     (multiBlockPlaquetteFlux [b1, b2] == coarseGrainPlaquetteBox (b1 <+> b2))
 
 public export
 0 prfLaw22b_CyclicFirstLawAndMultiBlockRGFixedPoint : FinScActionDynamics.ThermodynamicsAndInfo.law22bFluctuationAndMultiBlockRGOk = True

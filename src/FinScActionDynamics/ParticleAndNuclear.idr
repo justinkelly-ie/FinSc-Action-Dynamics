@@ -14,8 +14,8 @@ chiralDiracIndex : (leftModes, rightModes : Nat) -> BoxInt
 chiralDiracIndex nL nR = cast nL - cast nR
 
 public export
-axialCurrentDivergence : (mass, j5, qTop : BoxInt) -> BoxInt
-axialCurrentDivergence mass j5 qTop = 2 * mass * j5 + 2 * qTop
+axialCurrentDivergence : Num r => (mass, j5, qTop : r) -> r
+axialCurrentDivergence mass j5 qTop = fromInteger 2 * mass * j5 + fromInteger 2 * qTop
 
 public export
 isAtiyahSingerMatched : (nL, nR : Nat) -> (qTop : BoxInt) -> Bool
@@ -25,8 +25,10 @@ isAtiyahSingerMatched nL nR qTop =
 public export
 law41ChiralAnomalyOk : Bool
 law41ChiralAnomalyOk =
-  isAtiyahSingerMatched 3 1 2 &&
-  (axialCurrentDivergence 0 5 2 == 4)
+  let j5P   = polyVar {n = 2} FZ
+      qTopP = polyVar {n = 2} (FS FZ)
+  in isAtiyahSingerMatched 3 1 2 &&
+     (axialCurrentDivergence BoxLeaf j5P qTopP == fromInteger 2 * qTopP)
 
 public export
 0 prfLaw41_ChiralAnomalyAndAtiyahSingerIndex : FinScActionDynamics.ParticleAndNuclear.law41ChiralAnomalyOk = True
@@ -144,20 +146,22 @@ pmnsStepMatrix =
     ]
 
 public export
-stepNeutrinoBeam : Box BoxInt (Fin 3) -> Box BoxInt (Fin 3)
-stepNeutrinoBeam = actNestedR pmnsStepMatrix
+stepNeutrinoBeam : MultisetAlgebra BoxInt v => Box v (Fin 3) -> Box v (Fin 3)
+stepNeutrinoBeam = actModuleNestedR pmnsStepMatrix
 
 public export
 law45NeutrinoPMNSOk : Bool
 law45NeutrinoPMNSOk =
-  let dom  : Box BoxInt (Fin 3)
-      dom  = tabulateFinBox (\_ => 1)
-      beam : Box BoxInt (Fin 3)
-      beam = fromSeqBox {n = 3} [1, 0, 0]
-      nxt  = stepNeutrinoBeam beam
+  let dom   : Box BoxInt (Fin 3)
+      dom   = tabulateFinBox (\_ => 1)
+      b0P   = polyVar {n = 3} FZ
+      b1P   = polyVar {n = 3} (FS FZ)
+      b2P   = polyVar {n = 3} (FS (FS FZ))
+      beamP = fromSeqBox {n = 3} [b0P, b1P, b2P]
+      nxtP  = stepNeutrinoBeam beamP
   in isMagicBoxOn dom 9 pmnsStepMatrix &&
-     (nxt == fromSeqBox {n = 3} [1, 8, 0]) &&
-     (totalMassBox nxt == 9 * totalMassBox beam)
+     (nxtP == fromSeqBox {n = 3} [b0P + fromInteger 8 * b1P, fromInteger 8 * b0P + b1P, fromInteger 9 * b2P]) &&
+     (totalMassBox nxtP == fromInteger 9 * totalMassBox beamP)
 
 public export
 0 prfLaw45_NeutrinoOscillationProbabilityConservation : FinScActionDynamics.ParticleAndNuclear.law45NeutrinoPMNSOk = True
@@ -168,8 +172,8 @@ prfLaw45_NeutrinoOscillationProbabilityConservation = Refl
 --------------------------------------------------------------------------------
 
 public export
-linearConfinementPot : (sigma : BoxInt) -> (dist : Nat) -> BoxInt
-linearConfinementPot sigma dist = sigma * cast dist
+linearConfinementPot : Num r => (sigma : r) -> (dist : Nat) -> r
+linearConfinementPot sigma dist = sigma * fromInteger (natToInteger dist)
 
 public export
 reggeSpinFromMass : (alpha0, alphaPrime, mass : Nat) -> Nat
@@ -178,8 +182,9 @@ reggeSpinFromMass alpha0 alphaPrime mass = alpha0 + alphaPrime * mass * mass
 public export
 law46QCDReggeOk : Bool
 law46QCDReggeOk =
-  (linearConfinementPot 10 5 == 50) &&
-  (reggeSpinFromMass 0 1 2 * 16 == reggeSpinFromMass 0 1 4 * 4)
+  let sigmaP = polyVar {n = 1} FZ
+  in (linearConfinementPot sigmaP 2 + linearConfinementPot sigmaP 3 == linearConfinementPot sigmaP 5) &&
+     (reggeSpinFromMass 0 1 2 * 16 == reggeSpinFromMass 0 1 4 * 4)
 
 public export
 0 prfLaw46_QCDStringTensionAndReggeTrajectoryLinearity : FinScActionDynamics.ParticleAndNuclear.law46QCDReggeOk = True
@@ -307,12 +312,13 @@ mandelstamChannels p1 p2 p3 =
 public export
 law46dMandelstamAndSpatialBucklingOk : Bool
 law46dMandelstamAndSpatialBucklingOk =
-  let p1 = polyVar {n = 3} FZ
-      p2 = polyVar {n = 3} (FS FZ)
-      p3 = polyVar {n = 3} (FS (FS FZ))
+  let p1 = polyVar {n = 4} FZ
+      p2 = polyVar {n = 4} (FS FZ)
+      p3 = polyVar {n = 4} (FS (FS FZ))
+      p4 = polyVar {n = 4} (FS (FS (FS FZ)))
       mandelOk = case mandelstamChannels p1 p2 p3 of
-                   (s, t, u, p4) => (s + t + u) == (p1 * p1 + p2 * p2 + p3 * p3 + p4 * p4)
-      abelian2D = commutatorNested (dihedron 3 1 0 0) (dihedron 2 5 0 0) == BoxLeaf
+                   (s, t, u, q4) => (s + t + u) == (p1 * p1 + p2 * p2 + p3 * p3 + q4 * q4)
+      abelian2D = commutatorRingNested (planarBlockOn (the (Fin 2) FZ, FS FZ) p1 p2 BoxLeaf BoxLeaf) (planarBlockOn (the (Fin 2) FZ, FS FZ) p3 p4 BoxLeaf BoxLeaf) == BoxLeaf
       buckled3D = commutatorNested quatUnitI quatUnitJ == scaleM (MkBoxInt 2) quatUnitK
   in mandelOk && abelian2D && buckled3D
 
@@ -351,18 +357,17 @@ prfLaw47_BaryogenesisChargeAndQuantaConservation = Refl
 --------------------------------------------------------------------------------
 
 public export
-tripleAlphaNucleonResidual : (he4Count, c12Count : BoxInt) -> BoxInt
-tripleAlphaNucleonResidual he4Count c12Count = 4 * he4Count - 12 * c12Count
+tripleAlphaNucleonResidual : (Num r, Neg r) => (he4Count, c12Count : r) -> r
+tripleAlphaNucleonResidual he4Count c12Count = fromInteger 4 * he4Count - fromInteger 12 * c12Count
 
 public export
 law48TripleAlphaOk : Bool
 law48TripleAlphaOk =
-  let nuc : Box BoxInt (Fin 2)
-      nuc = fromSeqBox {n = 2} [4, 12]
-      rxn : Box BoxInt (Fin 2)
-      rxn = fromSeqBox {n = 2} [3, -1]
-  in (tripleAlphaNucleonResidual 3 1 == 0) &&
-     ((nuc <.> rxn) == MkBoxInt 0)
+  let kP   = polyVar {n = 1} FZ
+      nucP = fromSeqBox {n = 2} [fromInteger 4, fromInteger 12]
+      rxnP = fromSeqBox {n = 2} [fromInteger 3 * kP, negate kP]
+  in (tripleAlphaNucleonResidual (fromInteger 3 * kP) kP == BoxLeaf) &&
+     (dotRingBox nucP rxnP == BoxLeaf)
 
 public export
 0 prfLaw48_TripleAlphaCarbon12NucleonBalance : FinScActionDynamics.ParticleAndNuclear.law48TripleAlphaOk = True

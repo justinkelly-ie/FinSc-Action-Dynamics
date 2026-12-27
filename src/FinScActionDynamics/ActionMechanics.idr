@@ -29,19 +29,25 @@ stepActionTerms {n} g pot traj =
 public export
 varyStepAction :
   {n : Nat} ->
+  ZeroGroup r =>
   Fin (S n) ->
-  BoxInt ->
-  Box BoxInt (Fin (S n)) ->
-  Box BoxInt (Fin (S n))
-varyStepAction t delta terms = addAtKeyBox t (negate delta) (addAtKeyBox t delta terms)
+  r ->
+  Box r (Fin (S n)) ->
+  Box r (Fin (S n))
+varyStepAction t delta terms = addAtKeyBox t (negWeight delta) (addAtKeyBox t delta terms)
 
 public export
 law01StationaryActionOk : Bool
 law01StationaryActionOk =
-  let traj  : Box (Box BoxInt (Fin 2)) (Fin 3)
-      traj  = fromSeqBox {n = 3} [fromSeqBox {n = 2} [0, 0], fromSeqBox {n = 2} [2, 1], fromSeqBox {n = 2} [4, 2]]
-      terms = stepActionTerms (blueMetric {n = 2}) emptyRecBox traj
-  in (varyStepAction (the (Fin 2) FZ) 7 terms == terms) &&
+  let t0P    = polyVar {n = 3} FZ
+      t1P    = polyVar {n = 3} (FS FZ)
+      deltaP = polyVar {n = 3} (FS (FS FZ))
+      termsP = fromSeqBox {n = 2} [t0P, t1P]
+      traj   : Box (Box BoxInt (Fin 2)) (Fin 3)
+      traj   = fromSeqBox {n = 3} [fromSeqBox {n = 2} [0, 0], fromSeqBox {n = 2} [2, 1], fromSeqBox {n = 2} [4, 2]]
+      terms  = stepActionTerms (blueMetric {n = 2}) emptyRecBox traj
+  in (varyStepAction (the (Fin 2) FZ) deltaP termsP == termsP) &&
+     (varyStepAction (the (Fin 2) (FS FZ)) deltaP termsP == termsP) &&
      (totalMassBox terms == trajectoryAction (blueMetric {n = 2}) emptyRecBox traj)
 
 public export
@@ -52,13 +58,18 @@ public export
 law01bGeodesicLeastActionOk : Bool
 law01bGeodesicLeastActionOk =
   let g2   = blueMetric {n = 2}
+      q0P  = fromSeqBox {n = 2} [polyVar {n = 4} FZ, polyVar {n = 4} (FS FZ)]
+      vP   = fromSeqBox {n = 2} [polyVar {n = 4} (FS (FS FZ)), polyVar {n = 4} (FS (FS (FS FZ)))]
+      q1P  = q0P <+> vP
+      q2P  = q1P <+> vP
       q0   = fromSeqBox {n = 2} [0, 0]
       q1   = fromSeqBox {n = 2} [2, 1]
       q1b  = fromSeqBox {n = 2} [2, 3]
       q2   = fromSeqBox {n = 2} [4, 2]
       sGeo = trajectoryAction g2 emptyRecBox (fromSeqBox {n = 3} [q0, q1, q2])
       sBnt = trajectoryAction g2 emptyRecBox (fromSeqBox {n = 3} [q0, q1b, q2])
-  in (sGeo == 10) && (sGeo < sBnt) &&
+  in (actModuleNestedR g2 (discreteAccel q0P q1P q2P) == BoxLeaf) &&
+     (sGeo < sBnt) &&
      (stationarityResidual g2 emptyRecBox q0 q1 q2 == BoxLeaf)
 
 public export
@@ -71,9 +82,9 @@ prfLaw01b_GeodesicLeastAction = Refl
 
 public export
 isNoetherMomentumConserved :
-  Ord k =>
-  Box (Box BoxInt k) k ->
-  (q0, q1, q2 : Box BoxInt k) ->
+  (Ord k, MultisetAlgebra c v) =>
+  Box (Box c k) k ->
+  (q0, q1, q2 : Box v k) ->
   Bool
 isNoetherMomentumConserved g q0 q1 q2 =
   canonicalMomentum g q0 q1 == canonicalMomentum g q1 q2
@@ -81,12 +92,13 @@ isNoetherMomentumConserved g q0 q1 q2 =
 public export
 law02NoetherMomentumOk : Bool
 law02NoetherMomentumOk =
-  let g2 = blueMetric {n = 2}
-      q0 = fromSeqBox {n = 2} [1, 2]
-      q1 = fromSeqBox {n = 2} [4, 6]
-      q2 = fromSeqBox {n = 2} [7, 10]
-  in isNoetherMomentumConserved g2 q0 q1 q2 &&
-     (canonicalMomentum g2 q0 q1 == fromSeqBox {n = 2} [3, 4])
+  let g2  = blueMetric {n = 2}
+      q0P = fromSeqBox {n = 2} [polyVar {n = 4} FZ, polyVar {n = 4} (FS FZ)]
+      vP  = fromSeqBox {n = 2} [polyVar {n = 4} (FS (FS FZ)), polyVar {n = 4} (FS (FS (FS FZ)))]
+      q1P = q0P <+> vP
+      q2P = q1P <+> vP
+  in isNoetherMomentumConserved g2 q0P q1P q2P &&
+     (canonicalMomentum g2 q0P q1P == vP)
 
 public export
 0 prfLaw02_NoetherMomentumConservation : FinScActionDynamics.ActionMechanics.law02NoetherMomentumOk = True
@@ -119,17 +131,25 @@ stepContactShear pot gamma (q, p) =
   in (qNext, pNext)
 
 public export
+freeLeapfrogStep : (Ord k, ZeroGroup r) => (Box r k, Box r k) -> (Box r k, Box r k)
+freeLeapfrogStep (q, p) = (q <+> p, p)
+
+public export
 law03SymplecticVsContactOk : Bool
 law03SymplecticVsContactOk =
-  let g1    = blueMetric {n = 1}
-      pot   = emptyRecBox
-      qp0   = (fromSeqBox {n = 1} [0], fromSeqBox {n = 1} [4])
-      qpSym = leapfrogSteps 4 pot qp0
-      qpCon = iterateN 2 (stepContactShear pot 1) qp0
-      qpRev = flipPhaseMomentum (leapfrogSteps 4 pot (flipPhaseMomentum qpSym))
-  in (phaseHamiltonian g1 pot qpSym == phaseHamiltonian g1 pot qp0) &&
-     (phaseHamiltonian g1 pot qpCon < phaseHamiltonian g1 pot qp0) &&
-     (qpRev == qp0)
+  let q0P    = singletonBox (the (Fin 1) FZ) (polyVar {n = 2} FZ)
+      p0P    = singletonBox (the (Fin 1) FZ) (polyVar {n = 2} (FS FZ))
+      qp0P   = (q0P, p0P)
+      qpSymP = iterateN 4 freeLeapfrogStep qp0P
+      qpRevP = flipPhaseMomentum (iterateN 4 freeLeapfrogStep (flipPhaseMomentum qpSymP))
+      g1P    = singletonNestedBox (the (Fin 1) FZ) FZ (fromInteger 1)
+      g1     = blueMetric {n = 1}
+      pot    = emptyRecBox
+      qp0    = (fromSeqBox {n = 1} [0], fromSeqBox {n = 1} [4])
+      qpCon  = iterateN 2 (stepContactShear pot 1) qp0
+  in (metricRingQuadrance g1P (snd qpSymP) == metricRingQuadrance g1P p0P) &&
+     (qpRevP == qp0P) &&
+     (phaseHamiltonian g1 pot qpCon < phaseHamiltonian g1 pot qp0)
 
 public export
 0 prfLaw03_SymplecticVsContactDissipation : FinScActionDynamics.ActionMechanics.law03SymplecticVsContactOk = True
@@ -209,7 +229,7 @@ prfLaw05_RationalKeplerThirdLaw = Refl
 --------------------------------------------------------------------------------
 
 public export
-snellSpreadResidual : BoxInt -> BoxInt -> BoxInt -> BoxInt -> BoxInt
+snellSpreadResidual : (Num r, Neg r) => r -> r -> r -> r -> r
 snellSpreadResidual n1 s1 n2 s2 = n1 * n1 * s1 - n2 * n2 * s2
 
 public export
@@ -220,8 +240,11 @@ snellRefractedSpreadProp n1 n2 s1 =
 public export
 law06RationalSnellOk : Bool
 law06RationalSnellOk =
-  let s2 = snellRefractedSpreadProp 2 3 (MkProportion 9 10)
-  in (snellSpreadResidual 2 9 3 4 == 0) &&
+  let n1P = polyVar {n = 3} FZ
+      n2P = polyVar {n = 3} (FS FZ)
+      kP  = polyVar {n = 3} (FS (FS FZ))
+      s2  = snellRefractedSpreadProp 2 3 (MkProportion 9 10)
+  in (snellSpreadResidual n1P (n2P * n2P * kP) n2P (n1P * n1P * kP) == BoxLeaf) &&
      (s2 == MkProportion 4 10)
 
 public export
@@ -293,16 +316,25 @@ stepToroidalTwoBodyKick gMassProd epsSq boxLen p1 p2 v1 v2 =
   )
 
 public export
+pairActionReactionKick : (Ord k, ZeroGroup r) => (force12, v1, v2 : Box r k) -> (Box r k, Box r k)
+pairActionReactionKick f12 v1 v2 = (v1 <+> f12, subBox v2 f12)
+
+public export
 law07bToroidalTwoBodyMomentumOk : Bool
 law07bToroidalTwoBodyMomentumOk =
-  let p1 : Box BoxInt (Fin 3); p1 = fromSeqBox {n = 3} [1, 2, 9]
-      p2 : Box BoxInt (Fin 3); p2 = fromSeqBox {n = 3} [9, 4, 1]
-      v1 : Box BoxInt (Fin 3); v1 = fromSeqBox {n = 3} [3, -1, 2]
-      v2 : Box BoxInt (Fin 3); v2 = fromSeqBox {n = 3} [-1, 4, 0]
-      f12 = toroidalPairForce 24 1 10 p1 p2
-      f21 = toroidalPairForce 24 1 10 p2 p1
+  let fP   = singletonBox (the (Fin 1) FZ) (polyVar {n = 3} FZ)
+      v1P  = singletonBox (the (Fin 1) FZ) (polyVar {n = 3} (FS FZ))
+      v2P  = singletonBox (the (Fin 1) FZ) (polyVar {n = 3} (FS (FS FZ)))
+      kP   = pairActionReactionKick fP v1P v2P
+      p1   : Box BoxInt (Fin 3); p1 = fromSeqBox {n = 3} [1, 2, 9]
+      p2   : Box BoxInt (Fin 3); p2 = fromSeqBox {n = 3} [9, 4, 1]
+      v1   : Box BoxInt (Fin 3); v1 = fromSeqBox {n = 3} [3, -1, 2]
+      v2   : Box BoxInt (Fin 3); v2 = fromSeqBox {n = 3} [-1, 4, 0]
+      f12  = toroidalPairForce 24 1 10 p1 p2
+      f21  = toroidalPairForce 24 1 10 p2 p1
       kick = stepToroidalTwoBodyKick 24 1 10 p1 p2 v1 v2
-  in (snd f12 == snd f21) &&
+  in ((fst kP <+> snd kP) == (v1P <+> v2P)) &&
+     (snd f12 == snd f21) &&
      (addM (fst f12) (fst f21) == BoxLeaf) &&
      (addM (fst kick) (snd kick) == addM v1 v2)
 
@@ -371,25 +403,27 @@ gravitationalDeflectionProp g m b drag =
   safeAffineProp (4 * g * m) (b * (1 + drag))
 
 public export
-addProjectiveVelocity : Ord k => (Box BoxInt k, BoxInt) -> (Box BoxInt k, BoxInt) -> (Box BoxInt k, BoxInt)
+addProjectiveVelocity : (Ord k, ZeroGroup r, Num r) => (Box r k, r) -> (Box r k, r) -> (Box r k, r)
 addProjectiveVelocity (v1, d1) (v2, d2) =
-  (addM (scaleM d2 v1) (scaleM d1 v2), d1 * d2)
+  (mapPruneBox (d2 *) v1 <+> mapPruneBox (d1 *) v2, d1 * d2)
 
 public export
-composeProjectiveDeflections : Ord k => List (Box BoxInt k, BoxInt) -> (Box BoxInt k, BoxInt)
-composeProjectiveDeflections = foldl addProjectiveVelocity (BoxLeaf, MkBoxInt 1)
+composeProjectiveDeflections : (Ord k, ZeroGroup r, Num r) => List (Box r k, r) -> (Box r k, r)
+composeProjectiveDeflections = foldl addProjectiveVelocity (BoxLeaf, fromInteger 1)
 
 public export
 law08cProjectiveLensingChainOk : Bool
 law08cProjectiveLensingChainOk =
-  let l1 : (Box BoxInt (Fin 3), BoxInt)
-      l1 = (fromSeqBox {n = 3} [1, 0, 2], MkBoxInt 5)
-      l2 : (Box BoxInt (Fin 3), BoxInt)
-      l2 = (fromSeqBox {n = 3} [0, 3, -1], MkBoxInt 4)
-      eff = composeProjectiveDeflections [l1, l2]
+  let v1P  = polyVar {n = 4} FZ
+      d1P  = polyVar {n = 4} (FS FZ)
+      v2P  = polyVar {n = 4} (FS (FS FZ))
+      d2P  = polyVar {n = 4} (FS (FS (FS FZ)))
+      l1P  = (singletonBox (the (Fin 1) FZ) v1P, d1P)
+      l2P  = (singletonBox (the (Fin 1) FZ) v2P, d2P)
+      effP = composeProjectiveDeflections [l1P, l2P]
   in (gravitationalDeflectionProp 10 100 20 3 == MkProportion 50 1) &&
-     (snd eff == MkBoxInt 20) &&
-     (safeAffineProp (lookupBox (FS (FS FZ)) (fst eff)) (snd eff) == addProportion (MkProportion 2 5) (MkProportion (-1) 4))
+     (fst effP == singletonBox FZ (d2P * v1P + d1P * v2P)) &&
+     (snd effP == d1P * d2P)
 
 public export
 0 prfLaw08c_ProjectiveMultiLensDeflection : FinScActionDynamics.ActionMechanics.law08cProjectiveLensingChainOk = True

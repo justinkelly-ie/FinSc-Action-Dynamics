@@ -41,23 +41,25 @@ prfLaw52_ChandrasekharAndTOVCollapseHierarchy = Refl
 --------------------------------------------------------------------------------
 
 public export
-kerrSubExtremalMargin : (mass, spinA : BoxInt) -> BoxInt
+kerrSubExtremalMargin : (Num r, Neg r) => (mass, spinA : r) -> r
 kerrSubExtremalMargin mass spinA = mass * mass - spinA * spinA
 
 public export
-kerrErgosphereRadius : (mass : BoxInt) -> BoxInt
-kerrErgosphereRadius mass = 2 * mass
+kerrErgosphereRadius : Num r => (mass : r) -> r
+kerrErgosphereRadius mass = fromInteger 2 * mass
 
 public export
-penroseExtractedEnergy : (eInitial, eCaptured : BoxInt) -> BoxInt
+penroseExtractedEnergy : Neg r => (eInitial, eCaptured : r) -> r
 penroseExtractedEnergy eInitial eCaptured = (eInitial - eCaptured) - eInitial
 
 public export
 law53KerrPenroseOk : Bool
 law53KerrPenroseOk =
-  (kerrSubExtremalMargin 5 3 == 16) &&
-  (kerrErgosphereRadius 5 == 10) &&
-  (penroseExtractedEnergy 20 (-7) == 7)
+  let mP = polyVar {n = 2} FZ
+      aP = polyVar {n = 2} (FS FZ)
+  in (kerrSubExtremalMargin mP aP == (mP - aP) * (mP + aP)) &&
+     (kerrErgosphereRadius mP == mP + mP) &&
+     (penroseExtractedEnergy mP (negate aP) == aP)
 
 public export
 0 prfLaw53_KerrErgosphereAndPenroseExtraction : FinScActionDynamics.GravityAndCosmology.law53KerrPenroseOk = True
@@ -68,7 +70,7 @@ prfLaw53_KerrErgosphereAndPenroseExtraction = Refl
 --------------------------------------------------------------------------------
 
 public export
-hawkingPageFreeEnergyDiff : (critT, scale, temp : BoxInt) -> BoxInt
+hawkingPageFreeEnergyDiff : (Num r, Neg r) => (critT, scale, temp : r) -> r
 hawkingPageFreeEnergyDiff critT scale temp = (critT - temp) * scale
 
 public export
@@ -78,9 +80,12 @@ isBlackHolePhaseDominant critT scale temp = hawkingPageFreeEnergyDiff critT scal
 public export
 law54HawkingPageOk : Bool
 law54HawkingPageOk =
-  (hawkingPageFreeEnergyDiff 50 10 30 > 0) &&
-  not (isBlackHolePhaseDominant 50 10 30) &&
-  isBlackHolePhaseDominant 50 10 70
+  let tcP = polyVar {n = 3} FZ
+      dTP = polyVar {n = 3} (FS FZ)
+      scP = polyVar {n = 3} (FS (FS FZ))
+  in (hawkingPageFreeEnergyDiff tcP scP (tcP - dTP) + hawkingPageFreeEnergyDiff tcP scP (tcP + dTP) == BoxLeaf) &&
+     not (isBlackHolePhaseDominant 50 10 30) &&
+     isBlackHolePhaseDominant 50 10 70
 
 public export
 0 prfLaw54_HawkingPageThermalToBlackHoleCrossover : FinScActionDynamics.GravityAndCosmology.law54HawkingPageOk = True
@@ -168,21 +173,23 @@ prfLaw57_BekensteinHawkingHolographicSaturation = Refl
 --------------------------------------------------------------------------------
 
 public export
-isotropicFluidStress4D : (rho, pressure : BoxInt) -> Box (Box BoxInt (Fin 4)) (Fin 4)
+isotropicFluidStress4D : ZeroGroup r => (rho, pressure : r) -> Box (Box r (Fin 4)) (Fin 4)
 isotropicFluidStress4D rho pressure =
   diagEmbedNested (fromSeqBox {n = 4} [rho, pressure, pressure, pressure])
 
 public export
-stressEnergyTrace4D : Box (Box BoxInt (Fin 4)) (Fin 4) -> BoxInt
+stressEnergyTrace4D : MultisetAlgebra BoxInt r => Box (Box r (Fin 4)) (Fin 4) -> r
 stressEnergyTrace4D tMat = traceNested (composeNested (redMetric {n = 4}) tMat)
 
 public export
 law57bFluidStressTraceOk : Bool
 law57bFluidStressTraceOk =
-  (stressEnergyTrace4D (isotropicFluidStress4D 30 10) == 0) &&
-  (stressEnergyTrace4D (isotropicFluidStress4D 25 0) == 25) &&
-  (isotropicFluidStress4D 12 (-12) == scaleM (MkBoxInt 12) (redMetric {n = 4})) &&
-  (stressEnergyTrace4D (isotropicFluidStress4D 12 (-12)) == 48)
+  let rhoP = polyVar {n = 2} FZ
+      pP   = polyVar {n = 2} (FS FZ)
+  in (stressEnergyTrace4D (isotropicFluidStress4D rhoP pP) == (rhoP - fromInteger 3 * pP)) &&
+     (stressEnergyTrace4D (isotropicFluidStress4D (fromInteger 3 * pP) pP) == BoxLeaf) &&
+     (stressEnergyTrace4D (isotropicFluidStress4D rhoP BoxLeaf) == rhoP) &&
+     (stressEnergyTrace4D (isotropicFluidStress4D rhoP (negate rhoP)) == fromInteger 4 * rhoP)
 
 public export
 0 prfLaw57b_RelativisticFluidStressAndRadiationTraceZero : FinScActionDynamics.GravityAndCosmology.law57bFluidStressTraceOk = True
@@ -217,28 +224,27 @@ isAdmissibleSpinTriad a b c =
   isEvenNat (a + b + c) && (a <= b + c) && (b <= a + c) && (c <= a + b)
 
 public export
-rewireSpinEdgeWeights : Box (Box BoxInt (Fin 3)) (Fin 3) -> Box BoxInt (Fin 3) -> Box BoxInt (Fin 3)
-rewireSpinEdgeWeights = actNestedR
+rewireSpinEdgeWeights : MultisetAlgebra BoxInt v => Box (Box BoxInt (Fin 3)) (Fin 3) -> Box v (Fin 3) -> Box v (Fin 3)
+rewireSpinEdgeWeights = actModuleNestedR
 
 public export
 law58bSpinTriadAndAreaOk : Bool
 law58bSpinTriadAndAreaOk =
-  let dom : Box BoxInt (Fin 3)
-      dom = tabulateFinBox (\_ => 1)
-      w   : Box (Box BoxInt (Fin 3)) (Fin 3)
-      w   = fromListNestedBox
-              [ (FZ, FZ, 1), (FZ, FS FZ, 2)
-              , (FS FZ, FS FZ, 1), (FS FZ, FS (FS FZ), 2)
-              , (FS (FS FZ), FZ, 2), (FS (FS FZ), FS (FS FZ), 1)
-              ]
-      spins : Box BoxInt (Fin 3)
-      spins = fromSeqBox {n = 3} [2, 4, 6]
+  let dom    : Box BoxInt (Fin 3)
+      dom    = tabulateFinBox (\_ => 1)
+      w      : Box (Box BoxInt (Fin 3)) (Fin 3)
+      w      = fromListNestedBox
+                 [ (FZ, FZ, 1), (FZ, FS FZ, 2)
+                 , (FS FZ, FS FZ, 1), (FS FZ, FS (FS FZ), 2)
+                 , (FS (FS FZ), FZ, 2), (FS (FS FZ), FS (FS FZ), 1)
+                 ]
+      spinsP = fromSeqBox {n = 3} [polyVar {n = 3} FZ, polyVar {n = 3} (FS FZ), polyVar {n = 3} (FS (FS FZ))]
   in isAdmissibleSpinTriad 1 1 2 &&
      isAdmissibleSpinTriad 2 2 2 &&
      not (isAdmissibleSpinTriad 1 1 1) &&
      not (isAdmissibleSpinTriad 1 1 4) &&
      isMagicBoxOn dom 3 w &&
-     (totalMassBox (rewireSpinEdgeWeights w spins) == 3 * totalMassBox spins)
+     (totalMassBox (rewireSpinEdgeWeights w spinsP) == fromInteger 3 * totalMassBox spinsP)
 
 public export
 0 prfLaw58b_SpinTriadAdmissibilityAndAreaRewiringConservation : FinScActionDynamics.GravityAndCosmology.law58bSpinTriadAndAreaOk = True
@@ -296,15 +302,18 @@ evolveCosmologicalWave1D steps mSq = evolveWaveStencil steps unitWaveStencil1D m
 public export
 law59bCosmologicalWaveOk : Bool
 law59bCosmologicalWaveOk =
-  let psi0 = singletonBox (the (Space 1) [0]) 3
-      cone = stepWaveStencil unitWaveStencil1D 0 (BoxLeaf, psi0)
-      fwd  = stepWaveStencil unitWaveStencil1D 2 (BoxLeaf, psi0)
-      rev  = stepWaveStencil unitWaveStencil1D 2 (snd fwd, fst fwd)
-  in (lookupBox (the (Space 1) [-1]) (snd cone) == 3) &&
-     (lookupBox (the (Space 1) [0])  (snd cone) == 0) &&
-     (lookupBox (the (Space 1) [1])  (snd cone) == 3) &&
-     (lookupBox (the (Space 1) [2])  (snd cone) == 0) &&
-     (fst rev == psi0) &&
+  let ampP  = polyVar {n = 2} FZ
+      mSqP  = polyVar {n = 2} (FS FZ)
+      st1P  = singletonBox (the (Space 1) [-1]) (fromInteger 1) <+> singletonBox [1] (fromInteger 1)
+      psi0P = singletonBox (the (Space 1) [0]) ampP
+      cone  = stepRingWaveStencil st1P BoxLeaf (BoxLeaf, psi0P)
+      fwd   = stepRingWaveStencil st1P mSqP (BoxLeaf, psi0P)
+      rev   = stepRingWaveStencil st1P mSqP (snd fwd, fst fwd)
+  in (lookupBox (the (Space 1) [-1]) (snd cone) == ampP) &&
+     (lookupBox (the (Space 1) [0])  (snd cone) == BoxLeaf) &&
+     (lookupBox (the (Space 1) [1])  (snd cone) == ampP) &&
+     (lookupBox (the (Space 1) [2])  (snd cone) == BoxLeaf) &&
+     (fst rev == psi0P) &&
      (snd rev == BoxLeaf)
 
 public export

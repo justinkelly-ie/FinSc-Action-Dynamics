@@ -8,13 +8,13 @@ import FinScPhysics
 -- LAW 30: GAUSSIAN LINK VARIABLES & WILSON LOOP GAUGE INVARIANCE
 --------------------------------------------------------------------------------
 
-||| Maps `Fin 4` (`0:+1, 1:+i, 2:-1, 3:-i`) to `2 x 2` `Fin 2` `dihedron` phase matrices.
+||| Maps `Fin 4` (`0:+1, 1:+i, 2:-1, 3:-i`) to `2 x 2` `Fin 2` `planarBlock` phase matrices.
 public export
 gaussianPhaseMatrix : Fin 4 -> Box (Box BoxInt (Fin 2)) (Fin 2)
-gaussianPhaseMatrix FZ               = dihedron 1 0 0 0
-gaussianPhaseMatrix (FS FZ)          = dihedron 0 1 0 0
-gaussianPhaseMatrix (FS (FS FZ))     = dihedron (-1) 0 0 0
-gaussianPhaseMatrix (FS (FS (FS _))) = dihedron 0 (-1) 0 0
+gaussianPhaseMatrix FZ               = planarBlock 1 0 0 0
+gaussianPhaseMatrix (FS FZ)          = planarBlock 0 1 0 0
+gaussianPhaseMatrix (FS (FS FZ))     = planarBlock (-1) 0 0 0
+gaussianPhaseMatrix (FS (FS (FS _))) = planarBlock 0 (-1) 0 0
 
 ||| Applies site gauge transformation `g_u * U_uv * g_v^{-1}` to a 3-link triangle.
 public export
@@ -53,22 +53,22 @@ prfLaw30_GaussianWilsonLoopGaugeInvariance = Refl
 ||| conserving total multiset weight across the boundary.
 public export
 transferFluxLinear :
-  Ord k =>
+  (Ord k, ZeroGroup r) =>
   k ->
-  BoxInt ->
-  (Box BoxInt k, Box BoxInt k) ->
-  LPair (Box BoxInt k) (Box BoxInt k)
+  r ->
+  (Box r k, Box r k) ->
+  LPair (Box r k) (Box r k)
 transferFluxLinear site w (src, dst) =
-  addAtKeyBox site (negate w) src # addAtKeyBox site w dst
+  addAtKeyBox site (negWeight w) src # addAtKeyBox site w dst
 
 ||| Sends `w` across the boundary and returns it via the dual reverse transfer.
 public export
 roundTripFluxLinear :
-  Ord k =>
+  (Ord k, ZeroGroup r) =>
   k ->
-  BoxInt ->
-  (Box BoxInt k, Box BoxInt k) ->
-  LPair (Box BoxInt k) (Box BoxInt k)
+  r ->
+  (Box r k, Box r k) ->
+  LPair (Box r k) (Box r k)
 roundTripFluxLinear site w endpoints =
   case transferFluxLinear site w endpoints of
     (src1 # dst1) =>
@@ -78,11 +78,12 @@ roundTripFluxLinear site w endpoints =
 public export
 law30bLinearFluxTransferOk : Bool
 law30bLinearFluxTransferOk =
-  let s0 : Box BoxInt (Fin 2); s0 = fromSeqBox {n = 2} [15, 4]
-      d0 : Box BoxInt (Fin 2); d0 = fromSeqBox {n = 2} [25, 10]
-      step1Ok = case transferFluxLinear FZ 7 (s0, d0) of
+  let s0 = fromSeqBox {n = 2} [polyVar {n = 5} FZ, polyVar {n = 5} (FS FZ)]
+      d0 = fromSeqBox {n = 2} [polyVar {n = 5} (FS (FS FZ)), polyVar {n = 5} (FS (FS (FS FZ)))]
+      wP = polyVar {n = 5} (FS (FS (FS (FS FZ))))
+      step1Ok = case transferFluxLinear FZ wP (s0, d0) of
                   (s1 # d1) => totalMassBox s1 + totalMassBox d1 == totalMassBox s0 + totalMassBox d0
-      step2Ok = case roundTripFluxLinear FZ 7 (s0, d0) of
+      step2Ok = case roundTripFluxLinear FZ wP (s0, d0) of
                   (s2 # d2) => (s2 == s0) && (d2 == d0)
   in step1Ok && step2Ok
 
@@ -161,20 +162,21 @@ prfLaw31_PlaquetteFluxQuantizationAndSubdivision = Refl
 --------------------------------------------------------------------------------
 
 public export
-parityOddPhotonMass : (level, couplingSq : BoxInt) -> BoxInt
+parityOddPhotonMass : Num r => (level, couplingSq : r) -> r
 parityOddPhotonMass level couplingSq = level * couplingSq
 
 public export
-isPhotonMassParityOdd : (level, couplingSq : BoxInt) -> Bool
+isPhotonMassParityOdd : (Eq r, Num r, Neg r) => (level, couplingSq : r) -> Bool
 isPhotonMassParityOdd level couplingSq =
   parityOddPhotonMass (negate level) couplingSq == negate (parityOddPhotonMass level couplingSq)
 
 public export
 law32ParityOddPhotonMassOk : Bool
 law32ParityOddPhotonMassOk =
-  (parityOddPhotonMass 3 4 == 12) &&
-  (parityOddPhotonMass 0 4 == 0) &&
-  isPhotonMassParityOdd 3 4
+  let kP   = polyVar {n = 2} FZ
+      gSqP = polyVar {n = 2} (FS FZ)
+  in (parityOddPhotonMass BoxLeaf gSqP == BoxLeaf) &&
+     isPhotonMassParityOdd kP gSqP
 
 public export
 0 prfLaw32_ParityOddPhotonMassAndZeroLimit : FinScActionDynamics.CondensedAndLattice.law32ParityOddPhotonMassOk = True
@@ -190,16 +192,17 @@ edgeChannelsFromBulkZ2 EmptyBit = 0
 edgeChannelsFromBulkZ2 OneBit   = 1
 
 public export
-quantizedEdgeConductance : MultisetBit -> (conductanceQuantum : BoxInt) -> BoxInt
-quantizedEdgeConductance bulkZ2 g0 = edgeChannelsFromBulkZ2 bulkZ2 * g0
+quantizedEdgeConductance : Num r => MultisetBit -> (conductanceQuantum : r) -> r
+quantizedEdgeConductance bulkZ2 g0 = fromInteger (unwrapBox (edgeChannelsFromBulkZ2 bulkZ2)) * g0
 
 public export
 law33BulkEdgeParityOk : Bool
 law33BulkEdgeParityOk =
-  (edgeChannelsFromBulkZ2 EmptyBit == 0) &&
-  (edgeChannelsFromBulkZ2 OneBit == 1) &&
-  (quantizedEdgeConductance OneBit 1 == 1) &&
-  (quantizedEdgeConductance EmptyBit 1 == 0)
+  let g0P = polyVar {n = 1} FZ
+  in (edgeChannelsFromBulkZ2 EmptyBit == 0) &&
+     (edgeChannelsFromBulkZ2 OneBit == 1) &&
+     (quantizedEdgeConductance OneBit g0P == g0P) &&
+     (quantizedEdgeConductance EmptyBit g0P == BoxLeaf)
 
 public export
 0 prfLaw33_BulkParityEdgeChannelCorrespondence : FinScActionDynamics.CondensedAndLattice.law33BulkEdgeParityOk = True
@@ -296,20 +299,24 @@ prfLaw36_HallViscosityZeroDissipationUniversal = Refl
 --------------------------------------------------------------------------------
 
 public export
-multiTerminalCurrents : Ord k => Box (Box BoxInt k) k -> Box BoxInt k -> Box BoxInt k
-multiTerminalCurrents = nodalCurrents
+multiTerminalCurrents : (Ord k, ZeroGroup r, Num r) => Box (Box r k) k -> Box r k -> Box r k
+multiTerminalCurrents = ringNodalCurrents
 
 public export
 law37LandauerBuettikerOk : Bool
 law37LandauerBuettikerOk =
-  let g3 : Box (Box BoxInt (Fin 3)) (Fin 3)
-      g3 = fromListMirroredNested id [(FZ, FS FZ, MkBoxInt 2), (FZ, FS (FS FZ), MkBoxInt 1), (FS FZ, FS (FS FZ), MkBoxInt 3)]
-      v  : Box BoxInt (Fin 3)
-      v  = fromSeqBox {n = 3} [10, 5, 2]
-      vU : Box BoxInt (Fin 3)
-      vU = fromSeqBox {n = 3} [7, 7, 7]
+  let g01 = polyVar {n = 6} FZ
+      g02 = polyVar {n = 6} (FS FZ)
+      g12 = polyVar {n = 6} (FS (FS FZ))
+      v0  = polyVar {n = 6} (FS (FS (FS FZ)))
+      v1  = polyVar {n = 6} (FS (FS (FS (FS FZ))))
+      v2  = polyVar {n = 6} (FS (FS (FS (FS (FS FZ)))))
+      g3  : Box (Box (Box BoxInt (Space 6)) (Fin 3)) (Fin 3)
+      g3  = fromListMirroredNested id [(FZ, FS FZ, g01), (FZ, FS (FS FZ), g02), (FS FZ, FS (FS FZ), g12)]
+      v   = fromSeqBox {n = 3} [v0, v1, v2]
+      vU  = fromSeqBox {n = 3} [v0, v0, v0]
   in isSymNested g3 &&
-     (totalMassBox (multiTerminalCurrents g3 v) == 0) &&
+     (totalMassBox (multiTerminalCurrents g3 v) == BoxLeaf) &&
      (multiTerminalCurrents g3 vU == BoxLeaf)
 
 public export
@@ -321,7 +328,7 @@ prfLaw37_LandauerBuettikerReciprocityAndCurrentConservation = Refl
 --------------------------------------------------------------------------------
 
 public export
-trappedFluxQuanta : (windingN, phi0 : BoxInt) -> BoxInt
+trappedFluxQuanta : Num r => (windingN, phi0 : r) -> r
 trappedFluxQuanta windingN phi0 = windingN * phi0
 
 public export
@@ -332,8 +339,11 @@ stepJosephsonPhaseMod phi voltage period =
 public export
 law38FluxJosephsonOk : Bool
 law38FluxJosephsonOk =
-  (trappedFluxQuanta 3 10 == 30) &&
-  (stepJosephsonPhaseMod 7 3 10 == 3)
+  let n1P   = polyVar {n = 3} FZ
+      n2P   = polyVar {n = 3} (FS FZ)
+      phi0P = polyVar {n = 3} (FS (FS FZ))
+  in (trappedFluxQuanta (n1P + n2P) phi0P == trappedFluxQuanta n1P phi0P + trappedFluxQuanta n2P phi0P) &&
+     (stepJosephsonPhaseMod 7 3 10 == 3)
 
 public export
 0 prfLaw38_FluxQuantizationAndJosephsonPeriodicity : FinScActionDynamics.CondensedAndLattice.law38FluxJosephsonOk = True
@@ -381,28 +391,36 @@ d2q9Velocity (FS (FS (FS (FS (FS (FS (FS FZ)))))))              = [-1, -1]
 d2q9Velocity (FS (FS (FS (FS (FS (FS (FS (FS _))))))))         = [1, -1]
 
 public export
-d2q9Mass : Box BoxInt (Fin 9) -> BoxInt
+d2q9Mass : ZeroGroup r => Box r (Fin 9) -> r
 d2q9Mass = totalMassBox
 
 public export
-d2q9Momentum : Box BoxInt (Fin 9) -> (BoxInt, BoxInt)
+d2q9Momentum : (ZeroGroup r, Num r, Neg r) => Box r (Fin 9) -> (r, r)
 d2q9Momentum =
   foldBox (\dir, pop, (px, py) =>
              let [vx, vy] = d2q9Velocity dir
-             in (px + pop * signedToBoxInt vx, py + pop * signedToBoxInt vy))
-          (0, 0)
+                 sx       = fromInteger (unwrapBox (signedToBoxInt vx))
+                 sy       = fromInteger (unwrapBox (signedToBoxInt vy))
+             in (px + pop * sx, py + pop * sy))
+          (zeroWeight, zeroWeight)
 
 public export
 law40D2Q9FluidOk : Bool
 law40D2Q9FluidOk =
-  let nodeA : Box BoxInt (Fin 9)
-      nodeA = fromListBox [(FZ, 4), (FS FZ, 3), (FS (FS (FS FZ)), 1), (FS (FS (FS (FS (FS FZ)))), 2)]
-      nodeB : Box BoxInt (Fin 9)
-      nodeB = fromListBox [(FZ, 4), (FS FZ, 4), (FS (FS FZ), 2)]
-  in (d2q9Mass nodeA == 10) &&
-     (d2q9Mass nodeB == 10) &&
-     (d2q9Momentum nodeA == (4, 2)) &&
-     (d2q9Momentum nodeB == (4, 2))
+  let f0     = polyVar {n = 4} FZ
+      f1     = polyVar {n = 4} (FS FZ)
+      f5     = polyVar {n = 4} (FS (FS FZ))
+      delta  = polyVar {n = 4} (FS (FS (FS FZ)))
+      baseP  = fromListBox [(the (Fin 9) FZ, f0), (FS FZ, f1), (FS (FS (FS (FS (FS FZ)))), f5)]
+      collP  = fromListBox
+                 [ (the (Fin 9) (FS FZ), delta)
+                 , (FS (FS (FS FZ)), delta)
+                 , (FS (FS FZ), negate delta)
+                 , (FS (FS (FS (FS FZ))), negate delta)
+                 ]
+      postP  = baseP <+> collP
+  in (d2q9Mass postP == d2q9Mass baseP) &&
+     (d2q9Momentum postP == d2q9Momentum baseP)
 
 public export
 0 prfLaw40_D2Q9LatticeFluidMassMomentumConservation : FinScActionDynamics.CondensedAndLattice.law40D2Q9FluidOk = True

@@ -9,28 +9,33 @@ import FinScPhysics
 --------------------------------------------------------------------------------
 
 public export
-emEnergyDensity : (eSq, bSq : BoxInt) -> BoxInt
+emEnergyDensity : Num r => (eSq, bSq : r) -> r
 emEnergyDensity eSq bSq = eSq + bSq
 
 public export
-stepPoyntingCell : (eSq, bSq, divS, jouleWork : BoxInt) -> BoxInt
+stepPoyntingCell : (Num r, Neg r) => (eSq, bSq, divS, jouleWork : r) -> r
 stepPoyntingCell eSq bSq divS jouleWork = emEnergyDensity eSq bSq - divS - jouleWork
 
 public export
-verifyPoyntingBalance : (eSq, bSq, divS, jouleWork : BoxInt) -> Bool
+verifyPoyntingBalance : (Eq r, Num r, Neg r) => (eSq, bSq, divS, jouleWork : r) -> Bool
 verifyPoyntingBalance eSq bSq divS jouleWork =
   stepPoyntingCell eSq bSq divS jouleWork - emEnergyDensity eSq bSq == negate (divS + jouleWork)
 
 public export
 law09PoyntingOk : Bool
 law09PoyntingOk =
-  let gLoop : Box (Box BoxInt (Fin 3)) (Fin 3)
-      gLoop = fromListMirroredNested id [(FZ, FS FZ, MkBoxInt 1), (FS FZ, FS (FS FZ), MkBoxInt 1), (FS (FS FZ), FZ, MkBoxInt 1)]
-      uFlux : Box BoxInt (Fin 3)
-      uFlux = fromSeqBox {n = 3} [15, 0, 5]
-  in (stepPoyntingCell 50 50 15 5 == 80) &&
-     verifyPoyntingBalance 50 50 15 5 &&
-     (totalMassBox (nodalCurrents gLoop uFlux) == 0)
+  let eSqP   = polyVar {n = 4} FZ
+      bSqP   = polyVar {n = 4} (FS FZ)
+      divSP  = polyVar {n = 4} (FS (FS FZ))
+      jouleP = polyVar {n = 4} (FS (FS (FS FZ)))
+      gP     = polyVar {n = 3} FZ
+      u0P    = polyVar {n = 3} (FS FZ)
+      u1P    = polyVar {n = 3} (FS (FS FZ))
+      gLoopP : Box (Box (Box BoxInt (Space 3)) (Fin 3)) (Fin 3)
+      gLoopP = fromListMirroredNested id [(FZ, FS FZ, gP), (FS FZ, FS (FS FZ), gP), (FS (FS FZ), FZ, gP)]
+      uFluxP = fromSeqBox {n = 3} [u0P, u1P, BoxLeaf]
+  in verifyPoyntingBalance eSqP bSqP divSP jouleP &&
+     (totalMassBox (ringNodalCurrents gLoopP uFluxP) == BoxLeaf)
 
 public export
 0 prfLaw09_PoyntingEnergyContinuityAndGlobalClosure : FinScActionDynamics.ElectromagnetismAndWaves.law09PoyntingOk = True
@@ -41,29 +46,29 @@ prfLaw09_PoyntingEnergyContinuityAndGlobalClosure = Refl
 --------------------------------------------------------------------------------
 
 public export
-potentialDrop : Ord k => k -> k -> Box BoxInt k -> BoxInt
+potentialDrop : (Ord k, ZeroGroup r, Neg r) => k -> k -> Box r k -> r
 potentialDrop u v phi = lookupBox v phi - lookupBox u phi
 
 public export
 shiftLinksByPotential :
-  Ord k =>
+  (Ord k, ZeroGroup r, Neg r) =>
   List (k, k) ->
-  Box BoxInt k ->
-  Box (Box BoxInt k) k ->
-  Box (Box BoxInt k) k
+  Box r k ->
+  Box (Box r k) k ->
+  Box (Box r k) k
 shiftLinksByPotential []             _   links = links
 shiftLinksByPotential ((u, v) :: es) phi links =
   shiftLinksByPotential es phi (addAtNestedBox u v (potentialDrop u v phi) links)
 
 public export
-loopLinkSum : Ord k => List (k, k) -> Box (Box BoxInt k) k -> BoxInt
-loopLinkSum []             _     = MkBoxInt 0
-loopLinkSum ((u, v) :: es) links = lookupNestedBox u v links + loopLinkSum es links
+loopLinkSum : (Ord k, ZeroGroup r) => List (k, k) -> Box (Box r k) k -> r
+loopLinkSum []             _     = zeroWeight
+loopLinkSum ((u, v) :: es) links = addWeight (lookupNestedBox u v links) (loopLinkSum es links)
 
 public export
-sumFaceLoopFluxes : Ord k => List (List (k, k)) -> Box (Box BoxInt k) k -> BoxInt
-sumFaceLoopFluxes []        _     = MkBoxInt 0
-sumFaceLoopFluxes (f :: fs) links = loopLinkSum f links + sumFaceLoopFluxes fs links
+sumFaceLoopFluxes : (Ord k, ZeroGroup r) => List (List (k, k)) -> Box (Box r k) k -> r
+sumFaceLoopFluxes []        _     = zeroWeight
+sumFaceLoopFluxes (f :: fs) links = addWeight (loopLinkSum f links) (sumFaceLoopFluxes fs links)
 
 public export
 faradayLoopEMFProp : (flux0, flux1, dt : BoxInt) -> Proportion
@@ -76,33 +81,32 @@ law09bPlaquetteGaugeAndSolenoidOk =
       k1 : Fin 4; k1 = FS FZ
       k2 : Fin 4; k2 = FS (FS FZ)
       k3 : Fin 4; k3 = FS (FS (FS FZ))
-      phiConst : Box BoxInt (Fin 4)
-      phiConst = fromSeqBox {n = 4} [7, 7, 7, 7]
-      phiVar : Box BoxInt (Fin 4)
-      phiVar = fromSeqBox {n = 4} [3, -5, 11, 2]
-      sqLoop : List (Fin 4, Fin 4)
-      sqLoop = [(k0, k1), (k1, k2), (k2, k3), (k3, k0)]
-      aLinks : Box (Box BoxInt (Fin 4)) (Fin 4)
-      aLinks = fromListNestedBox [(k0, k1, MkBoxInt 4), (k1, k2, MkBoxInt (-1)), (k2, k3, MkBoxInt 9), (k3, k0, MkBoxInt 2)]
-      aShifted : Box (Box BoxInt (Fin 4)) (Fin 4)
-      aShifted = shiftLinksByPotential sqLoop phiVar aLinks
-      bLinks : Box (Box BoxInt (Fin 4)) (Fin 4)
-      bLinks = fromListMirroredNested (the (BoxInt -> BoxInt) negate)
-                 [ (k0, k1, MkBoxInt 5), (k1, k2, MkBoxInt (-3)), (k2, k0, MkBoxInt 7)
-                 , (k0, k3, MkBoxInt 2), (k1, k3, MkBoxInt 11), (k2, k3, MkBoxInt (-4))
-                 ]
-      tetFaces : List (List (Fin 4, Fin 4))
-      tetFaces =
+      x0 = polyVar {n = 6} FZ
+      x1 = polyVar {n = 6} (FS FZ)
+      x2 = polyVar {n = 6} (FS (FS FZ))
+      x3 = polyVar {n = 6} (FS (FS (FS FZ)))
+      x4 = polyVar {n = 6} (FS (FS (FS (FS FZ))))
+      x5 = polyVar {n = 6} (FS (FS (FS (FS (FS FZ)))))
+      phiConstP = fromSeqBox {n = 4} [x0, x0, x0, x0]
+      phiVarP   = fromSeqBox {n = 4} [x0, x1, x2, x3]
+      sqLoop    : List (Fin 4, Fin 4)
+      sqLoop    = [(k0, k1), (k1, k2), (k2, k3), (k3, k0)]
+      aLinksP   = fromListNestedBox [(k0, k1, x4), (k1, k2, x5), (k2, k3, x0), (k3, k0, x1)]
+      aShiftedP = shiftLinksByPotential sqLoop phiVarP aLinksP
+      bLinksP   = fromListMirroredNested negWeight
+                    [ (k0, k1, x0), (k1, k2, x1), (k2, k0, x2)
+                    , (k0, k3, x3), (k1, k3, x4), (k2, k3, x5)
+                    ]
+      tetFaces  : List (List (Fin 4, Fin 4))
+      tetFaces  =
         [ [(k0, k1), (k1, k2), (k2, k0)]
         , [(k0, k2), (k2, k3), (k3, k0)]
         , [(k0, k3), (k3, k1), (k1, k0)]
         , [(k1, k3), (k3, k2), (k2, k1)]
         ]
-      totalSurfaceFlux : BoxInt
-      totalSurfaceFlux = sumFaceLoopFluxes tetFaces bLinks
-  in (potentialDrop k0 k1 phiConst == MkBoxInt 0) &&
-     (loopLinkSum sqLoop aShifted == loopLinkSum sqLoop aLinks) &&
-     (totalSurfaceFlux == MkBoxInt 0) &&
+  in (potentialDrop k0 k1 phiConstP == BoxLeaf) &&
+     (loopLinkSum sqLoop aShiftedP == loopLinkSum sqLoop aLinksP) &&
+     (sumFaceLoopFluxes tetFaces bLinksP == BoxLeaf) &&
      (faradayLoopEMFProp 10 16 2 == MkProportion (-3) 1)
 
 public export
@@ -114,18 +118,18 @@ prfLaw09b_PlaquetteGaugeInvarianceAndSolenoidClosure = Refl
 --------------------------------------------------------------------------------
 
 public export
-emDualTurn : Ord k => (Box BoxInt k, Box BoxInt k) -> (Box BoxInt k, Box BoxInt k)
+emDualTurn : (Ord k, ZeroGroup r) => (Box r k, Box r k) -> (Box r k, Box r k)
 emDualTurn (eF, bF) = (negateBox bF, eF)
 
 public export
-emFieldQuadrance : Ord k => (Box BoxInt k, Box BoxInt k) -> BoxInt
-emFieldQuadrance (eF, bF) = (eF <.> eF) + (bF <.> bF)
+emFieldQuadrance : (Ord k, ZeroGroup r, Num r) => (Box r k, Box r k) -> r
+emFieldQuadrance (eF, bF) = dotRingBox eF eF + dotRingBox bF bF
 
 public export
 law09cEMDualityOk : Bool
 law09cEMDualityOk =
-  let eF : Box BoxInt (Fin 3); eF = fromSeqBox {n = 3} [3, -4, 1]
-      bF : Box BoxInt (Fin 3); bF = fromSeqBox {n = 3} [2, 5, -2]
+  let eF = fromSeqBox {n = 2} [polyVar {n = 4} FZ, polyVar {n = 4} (FS FZ)]
+      bF = fromSeqBox {n = 2} [polyVar {n = 4} (FS (FS FZ)), polyVar {n = 4} (FS (FS (FS FZ)))]
       eb = (eF, bF)
       d1 = emDualTurn eb
       d2 = emDualTurn d1
@@ -305,25 +309,30 @@ public export
 prfLaw11b_MultipolePolySuperpositionAndDerivative = Refl
 
 --------------------------------------------------------------------------------
--- LAW 12: CASIMIR PARALLEL-PLATE CAVITY ATTRACTION
+-- LAW 12: CASIMIR PARALLEL-PLATE CAVITY ATTRACTION (`-C_Cas / d^4`)
 --------------------------------------------------------------------------------
 
+||| Regularized (3+1)D Casimir parallel-plate pressure `-cCas / d^4` in exact rational `Proportion`,
+||| attractive (`< 0`) and obeying the inverse-quartic (`d^{-4}`) plate-separation exponent.
 public export
-cavityStandingModeSum : Nat -> Nat
-cavityStandingModeSum Z     = 0
-cavityStandingModeSum (S k) = S k + cavityStandingModeSum k
-
-public export
-casimirPlateForce : Nat -> BoxInt
-casimirPlateForce Z     = 0
-casimirPlateForce (S k) = cast (cavityStandingModeSum k) - cast (cavityStandingModeSum (S k))
+casimirPlatePressureProp : (cCas : BoxInt) -> (plateSep : Nat) -> Proportion
+casimirPlatePressureProp cCas d =
+  let dSafe : BoxInt
+      dSafe = if d == 0 then 1 else cast d
+      d2    = dSafe * dSafe
+  in safeAffineProp (negate cCas) (d2 * d2)
 
 public export
 law12CasimirCavityOk : Bool
 law12CasimirCavityOk =
-  (cavityStandingModeSum 4 == 10) &&
-  (casimirPlateForce 4 == (-4)) &&
-  (casimirPlateForce 4 < 0)
+  let p1 = casimirPlatePressureProp 16 1
+      p2 = casimirPlatePressureProp 16 2
+      p3 = casimirPlatePressureProp 81 3
+  in (p1 == MkProportion (-16) 1) &&
+     (p2 == MkProportion (-1) 1) &&
+     propLt p2 (MkProportion 0 1) &&
+     (mulProportion p2 (MkProportion 16 1) == p1) &&
+     (mulProportion p3 (MkProportion 81 1) == casimirPlatePressureProp 81 1)
 
 public export
 0 prfLaw12_CasimirParallelPlateAttraction : FinScActionDynamics.ElectromagnetismAndWaves.law12CasimirCavityOk = True
@@ -338,14 +347,17 @@ alfvenQuadranceProp : (bField, rho : BoxInt) -> Proportion
 alfvenQuadranceProp bField rho = safeAffineProp (bField * bField) rho
 
 public export
-frozenMagneticFlux : (bField, area : BoxInt) -> BoxInt
+frozenMagneticFlux : Num r => (bField, area : r) -> r
 frozenMagneticFlux bField area = bField * area
 
 public export
 law13AlfvenMHDOk : Bool
 law13AlfvenMHDOk =
-  (alfvenQuadranceProp 6 9 == MkProportion 4 1) &&
-  (frozenMagneticFlux 3 8 == frozenMagneticFlux 6 4)
+  let bP = polyVar {n = 3} FZ
+      aP = polyVar {n = 3} (FS FZ)
+      kP = polyVar {n = 3} (FS (FS FZ))
+  in (alfvenQuadranceProp 6 9 == MkProportion 4 1) &&
+     (frozenMagneticFlux bP (kP * aP) == frozenMagneticFlux (bP * kP) aP)
 
 public export
 0 prfLaw13_AlfvenQuadranceAndFluxFreezing : FinScActionDynamics.ElectromagnetismAndWaves.law13AlfvenMHDOk = True
