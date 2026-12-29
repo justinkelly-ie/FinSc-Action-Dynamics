@@ -35,7 +35,7 @@ law09PoyntingOk =
       gLoopP = fromListMirroredNested id [(FZ, FS FZ, gP), (FS FZ, FS (FS FZ), gP), (FS (FS FZ), FZ, gP)]
       uFluxP = fromSeqBox {n = 3} [u0P, u1P, BoxLeaf]
   in verifyPoyntingBalance eSqP bSqP divSP jouleP &&
-     (totalMassBox (ringNodalCurrents gLoopP uFluxP) == BoxLeaf)
+     (totalMassBox (nodalCurrents gLoopP uFluxP) == BoxLeaf)
 
 public export
 0 prfLaw09_PoyntingEnergyContinuityAndGlobalClosure : FinScActionDynamics.ElectromagnetismAndWaves.law09PoyntingOk = True
@@ -122,8 +122,8 @@ emDualTurn : (Ord k, ZeroGroup r) => (Box r k, Box r k) -> (Box r k, Box r k)
 emDualTurn (eF, bF) = (negateBox bF, eF)
 
 public export
-emFieldQuadrance : (Ord k, ZeroGroup r, Num r) => (Box r k, Box r k) -> r
-emFieldQuadrance (eF, bF) = dotRingBox eF eF + dotRingBox bF bF
+emFieldQuadrance : (Ord k, MultisetWeight r, Num r) => (Box r k, Box r k) -> r
+emFieldQuadrance (eF, bF) = contractBox eF eF + contractBox bF bF
 
 public export
 law09cEMDualityOk : Bool
@@ -166,7 +166,7 @@ law09dRelativisticEMBoostOk =
                 , (FS FZ, FZ, fromInteger 0)
                 , (FS FZ, FS FZ, fromInteger 1)
                 ]
-      wBoosted = composeRingNested bP (composeRingNested wP (adjugateOn (FZ, FS FZ) bP))
+      wBoosted = composeNested bP (composeNested wP (adjugateOn (FZ, FS FZ) bP))
   in (traceNested wP == BoxLeaf) &&
      (detOn (finSupportBox 2) wP == (bzP * bzP - erP * erP - esP * esP)) &&
      (detOn (finSupportBox 2) bP == fromInteger 1) &&
@@ -194,11 +194,11 @@ opticalPropagationNested phi =
     [(FZ, FZ, fromInteger 1), (FZ, FS FZ, negate phi), (FS FZ, FZ, phi), (FS FZ, FS FZ, fromInteger 1)]
 
 public export
-opticalStackNested : (Num r, Neg r, ZeroGroup r) => List (r, r, r) -> Box (Box r (Fin 2)) (Fin 2)
+opticalStackNested : (MultisetWeight r, Num r, Neg r) => List (r, r, r) -> Box (Box r (Fin 2)) (Fin 2)
 opticalStackNested =
   foldl (\acc, (n1, n2, phi) =>
-           composeRingNested acc (composeRingNested (dielectricInterfaceNested n1 n2) (opticalPropagationNested phi)))
-        (ringIdNestedOn (finSupportBox 2))
+           composeNested acc (composeNested (dielectricInterfaceNested n1 n2) (opticalPropagationNested phi)))
+        (idNestedOn (finSupportBox 2))
 
 public export
 law09eOpticalTransferStackOk : Bool
@@ -331,8 +331,8 @@ law12CasimirCavityOk =
   in (p1 == MkProportion (-16) 1) &&
      (p2 == MkProportion (-1) 1) &&
      propLt p2 (MkProportion 0 1) &&
-     (mulProportion p2 (MkProportion 16 1) == p1) &&
-     (mulProportion p3 (MkProportion 81 1) == casimirPlatePressureProp 81 1)
+     ((p2 * 16) == p1) &&
+     ((p3 * 81) == casimirPlatePressureProp 81 1)
 
 public export
 0 prfLaw12_CasimirParallelPlateAttraction : FinScActionDynamics.ElectromagnetismAndWaves.law12CasimirCavityOk = True

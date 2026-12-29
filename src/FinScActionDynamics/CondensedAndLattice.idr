@@ -299,8 +299,8 @@ prfLaw36_HallViscosityZeroDissipationUniversal = Refl
 --------------------------------------------------------------------------------
 
 public export
-multiTerminalCurrents : (Ord k, ZeroGroup r, Num r) => Box (Box r k) k -> Box r k -> Box r k
-multiTerminalCurrents = ringNodalCurrents
+multiTerminalCurrents : (Ord k, MultisetWeight r) => Box (Box r k) k -> Box r k -> Box r k
+multiTerminalCurrents = nodalCurrents
 
 public export
 law37LandauerBuettikerOk : Bool

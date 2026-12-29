@@ -1,13 +1,11 @@
 package finsc-action-dynamics
-version = 0.2.0
+version = 0.3.0
 authors = "Justin Kelly"
-brief   = "FinSc-Action-Dynamics: Layer 5 Constructive Laws of Physics & Empirical Benchmarks over FinSc-Physics"
+brief   = "FinSc-Action-Dynamics: 91-Law Constructive Physics & Empirical Catalog over FinSc-Physics"
 
 depends = base >= 0.8.0
-        , linear
         , finsc-box
         , finsc-spacetime
-        , finsc-lens
         , finsc-physics
 
 sourcedir = "src"

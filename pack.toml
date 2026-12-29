@@ -13,11 +13,6 @@ type = "local"
 path = "../FinSc-SpaceTime"
 ipkg = "finsc-spacetime.ipkg"
 
-[custom.all.finsc-lens]
-type = "local"
-path = "../FinSc-Lens"
-ipkg = "finsc-lens.ipkg"
-
 [custom.all.finsc-physics]
 type = "local"
 path = "../FinSc-Physics"

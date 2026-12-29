@@ -10,12 +10,12 @@ import FinScPhysics
 
 public export
 helmholtzFreeEnergyBox :
-  (Ord k, ZeroGroup r, Num r) =>
+  (Ord k, MultisetWeight r) =>
   (temp : r) ->
   (uWeights, sWeights, sectorCounts : Box r k) ->
   r
 helmholtzFreeEnergyBox temp uWeights sWeights sectorCounts =
-  dotRingBox (subBox uWeights (mapPruneBox (temp *) sWeights)) sectorCounts
+  contractBox (subBox uWeights (scaleWeightBox temp sWeights)) sectorCounts
 
 public export
 law15HelmholtzOk : Bool
@@ -150,8 +150,8 @@ law16bSubsystemPartitionAdditivityOk =
       zB  = 2 + 3 * polyX
       fug = MkProportion 1 2
   in isPolyNumber (zA * zB) &&
-     (levelWeightShare (zA * zB) fug 0 == mulProportion (levelWeightShare zA fug 0) (levelWeightShare zB fug 0)) &&
-     (meanEnergyProp (zA * zB) fug == addProportion (meanEnergyProp zA fug) (meanEnergyProp zB fug))
+     (levelWeightShare (zA * zB) fug 0 == (levelWeightShare zA fug 0 * levelWeightShare zB fug 0)) &&
+     (meanEnergyProp (zA * zB) fug == (meanEnergyProp zA fug + meanEnergyProp zB fug))
 
 public export
 0 prfLaw16b_PartitionFactorizationAndMeanEnergyAdditivity : FinScActionDynamics.ThermodynamicsAndInfo.law16bSubsystemPartitionAdditivityOk = True
@@ -195,8 +195,8 @@ isOnsagerReciprocalBox : (Ord k, ZeroGroup r) => Box (Box r k) k -> Bool
 isOnsagerReciprocalBox = isSymNested
 
 public export
-entropyProductionRateBox : (Ord k, ZeroGroup r, Num r) => Box (Box r k) k -> Box r k -> r
-entropyProductionRateBox = metricRingQuadrance
+entropyProductionRateBox : (Ord k, MultisetWeight r) => Box (Box r k) k -> Box r k -> r
+entropyProductionRateBox = metricQuadrance
 
 public export
 law18OnsagerOk : Bool

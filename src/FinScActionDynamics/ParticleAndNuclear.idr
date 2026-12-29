@@ -41,14 +41,14 @@ prfLaw41_ChiralAnomalyAndAtiyahSingerIndex = Refl
 public export
 higgsQuarticPotentialProp : (lam, vevSq, phiSq : Proportion) -> Proportion
 higgsQuarticPotentialProp lam vevSq phiSq =
-  let halfVev = mulProportion (MkProportion 1 2) vevSq
-      diff    = subProportion phiSq halfVev
-  in mulProportion lam (mulProportion diff diff)
+  let halfVev = MkProportion 1 2 * vevSq
+      diff    = phiSq - halfVev
+  in lam * diff * diff
 
 public export
 wBosonMassSqProp : (gCoupling, vevSq : Proportion) -> Proportion
 wBosonMassSqProp g vevSq =
-  mulProportion (MkProportion 1 4) (mulProportion (mulProportion g g) vevSq)
+  MkProportion 1 4 * g * g * vevSq
 
 public export
 law42HiggsMassOk : Bool
@@ -72,7 +72,7 @@ schwingerMagneticAnomalyProp = divProportion
 
 public export
 diracLandegFactorProp : Proportion -> Proportion
-diracLandegFactorProp a = mulProportion (MkProportion 2 1) (addProportion (MkProportion 1 1) a)
+diracLandegFactorProp a = 2 * (1 + a)
 
 public export
 law42bSchwingerMagneticAnomalyOk : Bool
@@ -318,7 +318,7 @@ law46dMandelstamAndSpatialBucklingOk =
       p4 = polyVar {n = 4} (FS (FS (FS FZ)))
       mandelOk = case mandelstamChannels p1 p2 p3 of
                    (s, t, u, q4) => (s + t + u) == (p1 * p1 + p2 * p2 + p3 * p3 + q4 * q4)
-      abelian2D = commutatorRingNested (planarBlockOn (the (Fin 2) FZ, FS FZ) p1 p2 BoxLeaf BoxLeaf) (planarBlockOn (the (Fin 2) FZ, FS FZ) p3 p4 BoxLeaf BoxLeaf) == BoxLeaf
+      abelian2D = commutatorNested (planarBlockOn (the (Fin 2) FZ, FS FZ) p1 p2 BoxLeaf BoxLeaf) (planarBlockOn (the (Fin 2) FZ, FS FZ) p3 p4 BoxLeaf BoxLeaf) == BoxLeaf
       buckled3D = commutatorNested quatUnitI quatUnitJ == scaleM (MkBoxInt 2) quatUnitK
   in mandelOk && abelian2D && buckled3D
 
@@ -367,7 +367,7 @@ law48TripleAlphaOk =
       nucP = fromSeqBox {n = 2} [fromInteger 4, fromInteger 12]
       rxnP = fromSeqBox {n = 2} [fromInteger 3 * kP, negate kP]
   in (tripleAlphaNucleonResidual (fromInteger 3 * kP) kP == BoxLeaf) &&
-     (dotRingBox nucP rxnP == BoxLeaf)
+     (contractBox nucP rxnP == BoxLeaf)
 
 public export
 0 prfLaw48_TripleAlphaCarbon12NucleonBalance : FinScActionDynamics.ParticleAndNuclear.law48TripleAlphaOk = True

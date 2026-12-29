@@ -4,9 +4,9 @@ title: FinSc-Action-Dynamics README
 
 # FinSc-Action-Dynamics
 
-**Layer 5 Constructive Laws of Physics & Empirical Benchmarks built directly on `FinSc-Box`, `FinSc-SpaceTime`, `FinSc-Lens`, and `FinSc-Physics` — zero new `data`/`record` types, zero floating-point arithmetic, and zero Category Theory wrappers.**
+**91-Law Constructive Physics & Empirical Catalog built directly on `FinSc-Box`, `FinSc-SpaceTime`, and the `FinSc-Physics` operator kernel — zero observer (`FinSc-Lens`) dependencies, zero new `data`/`record` types, zero floating-point arithmetic, and zero Category Theory wrappers.**
 
-Placed intentionally **above** the fast 4-layer core build (`FinSc-Box -> FinSc-SpaceTime -> FinSc-Lens -> FinSc-Physics`), `FinSc-Action-Dynamics` houses **91 named constructive physical laws** and **10 CODATA/PDG/Fermilab/Planck empirical benchmark intervals**, each paired with a compile-time `QTT 0` `Refl` witness and verified by `FinSc-Action-Dynamics-Wiki`.
+Sitting directly above `FinSc-Box -> FinSc-SpaceTime -> FinSc-Physics`, `FinSc-Action-Dynamics` houses **91 named constructive physical laws** and **10 CODATA/PDG/Fermilab/Planck empirical benchmark intervals**, each paired with a compile-time `QTT 0` `Refl` witness and verified by `FinSc-Action-Dynamics-Wiki`.
 
 ## Modules (91 Laws + 10 Empirical Benchmarks)
 

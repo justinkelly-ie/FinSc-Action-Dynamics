@@ -147,7 +147,7 @@ law03SymplecticVsContactOk =
       pot    = emptyRecBox
       qp0    = (fromSeqBox {n = 1} [0], fromSeqBox {n = 1} [4])
       qpCon  = iterateN 2 (stepContactShear pot 1) qp0
-  in (metricRingQuadrance g1P (snd qpSymP) == metricRingQuadrance g1P p0P) &&
+  in (metricQuadrance g1P (snd qpSymP) == metricQuadrance g1P p0P) &&
      (qpRevP == qp0P) &&
      (phaseHamiltonian g1 pot qpCon < phaseHamiltonian g1 pot qp0)
 

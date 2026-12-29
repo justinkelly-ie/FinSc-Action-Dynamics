@@ -178,8 +178,9 @@ isotropicFluidStress4D rho pressure =
   diagEmbedNested (fromSeqBox {n = 4} [rho, pressure, pressure, pressure])
 
 public export
-stressEnergyTrace4D : MultisetAlgebra BoxInt r => Box (Box r (Fin 4)) (Fin 4) -> r
-stressEnergyTrace4D tMat = traceNested (composeNested (redMetric {n = 4}) tMat)
+stressEnergyTrace4D : (ZeroGroup r, Neg r) => Box (Box r (Fin 4)) (Fin 4) -> r
+stressEnergyTrace4D tMat =
+  lookupNestedBox FZ FZ tMat - lookupNestedBox (FS FZ) (FS FZ) tMat - lookupNestedBox (FS (FS FZ)) (FS (FS FZ)) tMat - lookupNestedBox (FS (FS (FS FZ))) (FS (FS (FS FZ))) tMat
 
 public export
 law57bFluidStressTraceOk : Bool
@@ -306,9 +307,9 @@ law59bCosmologicalWaveOk =
       mSqP  = polyVar {n = 2} (FS FZ)
       st1P  = singletonBox (the (Space 1) [-1]) (fromInteger 1) <+> singletonBox [1] (fromInteger 1)
       psi0P = singletonBox (the (Space 1) [0]) ampP
-      cone  = stepRingWaveStencil st1P BoxLeaf (BoxLeaf, psi0P)
-      fwd   = stepRingWaveStencil st1P mSqP (BoxLeaf, psi0P)
-      rev   = stepRingWaveStencil st1P mSqP (snd fwd, fst fwd)
+      cone  = stepWaveStencil st1P BoxLeaf (BoxLeaf, psi0P)
+      fwd   = stepWaveStencil st1P mSqP (BoxLeaf, psi0P)
+      rev   = stepWaveStencil st1P mSqP (snd fwd, fst fwd)
   in (lookupBox (the (Space 1) [-1]) (snd cone) == ampP) &&
      (lookupBox (the (Space 1) [0])  (snd cone) == BoxLeaf) &&
      (lookupBox (the (Space 1) [1])  (snd cone) == ampP) &&
@@ -342,12 +343,12 @@ prfLaw60_VacuumSplitZeroSumGenesis = Refl
 public export
 slowRollSpectralIndexProp : (eps, eta : Proportion) -> Proportion
 slowRollSpectralIndexProp eps eta =
-  addProportion (subProportion (MkProportion 1 1) (mulProportion (MkProportion 6 1) eps))
-                (mulProportion (MkProportion 2 1) eta)
+  1 - 6 * eps + 2 * eta
 
 public export
 tensorToScalarRatioProp : Proportion -> Proportion
-tensorToScalarRatioProp = mulProportion (MkProportion 16 1)
+tensorToScalarRatioProp eps =
+  16 * eps
 
 public export
 law60bSlowRollInflationOk : Bool

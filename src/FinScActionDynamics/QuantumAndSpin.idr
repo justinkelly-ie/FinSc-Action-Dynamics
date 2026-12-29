@@ -18,12 +18,11 @@ public export
 law23BornRuleOk : Bool
 law23BornRuleOk =
   let spec = 2 + 3 * polyX + 5 * polyX * polyX
-      pSum = addProportion (bornRuleProjection spec 0)
-               (addProportion (bornRuleProjection spec 1) (bornRuleProjection spec 2))
+      pSum = bornRuleProjection spec 0 + bornRuleProjection spec 1 + bornRuleProjection spec 2
   in (bornRuleProjection spec 0 == MkProportion 2 10) &&
      (bornRuleProjection spec 1 == MkProportion 3 10) &&
      (bornRuleProjection spec 2 == MkProportion 5 10) &&
-     (pSum == MkProportion 1 1)
+     (pSum == 1)
 
 public export
 0 prfLaw23_BornRuleRationalNormalization : FinScActionDynamics.QuantumAndSpin.law23BornRuleOk = True
@@ -63,11 +62,11 @@ measureSpinorQuadranceOnce : (psi : Box BoxInt (Fin 2)) -> PureObservation psi B
 measureSpinorQuadranceOnce psi = MkPureObs psi (psi <.> psi) Refl
 
 public export
-clonePairBox : (Ord k, ZeroGroup r, Num r) => Box r k -> Box r (k, k)
-clonePairBox psi = pairRingBoxWith (,) psi psi
+clonePairBox : (Ord k, MultisetWeight r) => Box r k -> Box r (k, k)
+clonePairBox psi = pairBoxWith (,) psi psi
 
 public export
-noCloningCrossResidual : (Ord k, ZeroGroup r, Num r) => Box r k -> Box r k -> Box r (k, k)
+noCloningCrossResidual : (Ord k, MultisetWeight r) => Box r k -> Box r k -> Box r (k, k)
 noCloningCrossResidual a b = subBox (clonePairBox (a <+> b)) (clonePairBox a <+> clonePairBox b)
 
 public export
@@ -80,7 +79,7 @@ law23cNoCloningObstructionOk =
       obsOk = case measureSpinorQuadranceOnce (addM e0 e1) of
                 MkPureObs out q _ => (out == addM e0 e1) && (q == MkBoxInt 2)
   in obsOk &&
-     (noCloningCrossResidual aP bP == (pairRingBoxWith (,) aP bP <+> pairRingBoxWith (,) bP aP))
+     (noCloningCrossResidual aP bP == (pairBoxWith (,) aP bP <+> pairBoxWith (,) bP aP))
 
 public export
 0 prfLaw23c_NoCloningSuperpositionObstruction : FinScActionDynamics.QuantumAndSpin.law23cNoCloningObstructionOk = True
@@ -91,10 +90,10 @@ prfLaw23c_NoCloningSuperpositionObstruction = Refl
 --------------------------------------------------------------------------------
 
 ||| Antisymmetric 2-fermion exterior/Slater state `a /\ b = a (x) b - b (x) a`
-||| over any `(Ord k, ZeroGroup r, Num r)`. Identical single-particle states annihilate (`psi /\ psi == []`).
+||| over any `(Ord k, MultisetWeight r)`. Identical single-particle states annihilate (`psi /\ psi == []`).
 public export
-fermionWedge : (Ord k, ZeroGroup r, Num r) => Box r k -> Box r k -> Box r (k, k)
-fermionWedge a b = subBox (pairRingBoxWith (,) a b) (pairRingBoxWith (,) b a)
+fermionWedge : (Ord k, MultisetWeight r) => Box r k -> Box r k -> Box r (k, k)
+fermionWedge a b = subBox (pairBoxWith (,) a b) (pairBoxWith (,) b a)
 
 ||| Exact rational single-mode Fermi-Dirac occupation `<n> = q / (1 + q)`
 ||| from the 2-state Pauli partition `PolyNumber` `Z_F(x) = 1 + x` (`n in {0, 1}`).
@@ -119,8 +118,7 @@ law23dPauliExclusionOk =
      (detOn (finSupportBox 2) slaterEq == BoxLeaf) &&
      (fermiDiracOccupationProp (MkProportion 0 1) == MkProportion 0 1) &&
      (fermiDiracOccupationProp (MkProportion 1 1) == MkProportion 1 2) &&
-     (addProportion (levelWeightShare (1 + polyX) (MkProportion 3 5) 0)
-                    (fermiDiracOccupationProp (MkProportion 3 5)) == MkProportion 1 1)
+     ((levelWeightShare (1 + polyX) (MkProportion 3 5) 0 + fermiDiracOccupationProp (MkProportion 3 5)) == 1)
 
 public export
 0 prfLaw23d_PauliExclusionWedgeAndFermiDirac : FinScActionDynamics.QuantumAndSpin.law23dPauliExclusionOk = True
@@ -145,7 +143,7 @@ law24BohmianPotentialOk =
       uniP = fromListBox [(the (Space 1) [-1], cP), ([0], cP), ([1], cP)]
       st1  = spaceUnitAxes {n = 1}
       peak = fromListBox [(the (Space 1) [-1], 1), ([0], 3), ([1], 1)]
-  in (lookupBox (the (Space 1) [0]) (stencilRingLaplacian st1P uniP) == BoxLeaf) &&
+  in (lookupBox (the (Space 1) [0]) (stencilLaplacian st1P uniP) == BoxLeaf) &&
      (bohmianPotentialAt st1 peak [0] == MkProportion 4 6)
 
 public export
@@ -307,7 +305,7 @@ law26JaynesCummingsOk =
       jc2               = jaynesCummingsBlock gP 2
       gap0              = ePlus0 - eMinus0
   in (gap0 * gap0 == rabiSplittingQuadrance gP 0) &&
-     (composeRingNested jc2 jc2 ==
+     (composeNested jc2 jc2 ==
         fromListNestedBox [(FZ, FZ, fromInteger 3 * gP * gP), (FS FZ, FS FZ, fromInteger 3 * gP * gP)]) &&
      (negate (fromInteger 4 * detOn (finSupportBox 2) jc2) == rabiSplittingQuadrance gP 2) &&
      (rabiSplittingQuadrance gP 3 == fromInteger 4 * rabiSplittingQuadrance gP 0)
@@ -321,14 +319,14 @@ prfLaw26_JaynesCummingsVacuumRabiSplitting = Refl
 --------------------------------------------------------------------------------
 
 public export
-bispinorDensity : (Ord k, ZeroGroup r, Num r) => Box r k -> r
-bispinorDensity psi = dotRingBox psi psi
+bispinorDensity : (Ord k, MultisetWeight r) => Box r k -> r
+bispinorDensity psi = contractBox psi psi
 
 public export
-collapsePlanarBoostChain : (ZeroGroup r, Num r, Neg r) => List (r, r) -> Box (Box r (Fin 2)) (Fin 2)
+collapsePlanarBoostChain : (MultisetWeight r, Num r, Neg r) => List (r, r) -> Box (Box r (Fin 2)) (Fin 2)
 collapsePlanarBoostChain =
-  foldl (\acc, (a, b) => composeRingNested acc (planarBlockOn (FZ, FS FZ) a zeroWeight b zeroWeight))
-        (ringIdNestedOn (finSupportBox 2))
+  foldl (\acc, (a, b) => composeNested acc (planarBlockOn (FZ, FS FZ) a zeroWeight b zeroWeight))
+        (idNestedOn (finSupportBox 2))
 
 public export
 law27BispinorBoostOk : Bool
@@ -381,9 +379,9 @@ gaugeCovariantStep : (Num r, Neg r) => (dPsi, charge, aMu, psi : r) -> r
 gaugeCovariantStep dPsi charge aMu psi = dPsi - charge * aMu * psi
 
 public export
-spinorShearInteraction : (ZeroGroup r, Num r, Neg r) => (hPlus, hCross : r) -> Box r (Fin 2) -> r
+spinorShearInteraction : (MultisetWeight r, Num r, Neg r) => (hPlus, hCross : r) -> Box r (Fin 2) -> r
 spinorShearInteraction hPlus hCross currentJ =
-  metricRingQuadrance (ttMetricShearBox hPlus hCross) currentJ
+  metricQuadrance (ttMetricShearBox hPlus hCross) currentJ
 
 public export
 law28GaugeSpinorShearOk : Bool
@@ -410,7 +408,7 @@ prfLaw28_GaugeCovariantAndSpinorShearCoupling = Refl
 public export
 runningFineStructureProp : (alpha0, polLoop : Proportion) -> Proportion
 runningFineStructureProp alpha0 polLoop =
-  divProportion alpha0 (subProportion (MkProportion 1 1) (mulProportion alpha0 polLoop))
+  divProportion alpha0 (1 - alpha0 * polLoop)
 
 public export
 law29VacuumPolOk : Bool
@@ -418,11 +416,10 @@ law29VacuumPolOk =
   let a0   = MkProportion 1 137
       piMZ = MkProportion 9 1
       aMZ  = runningFineStructureProp a0 piMZ
-  in (runningFineStructureProp a0 (MkProportion 0 1) == a0) &&
+  in (runningFineStructureProp a0 0 == a0) &&
      propGt aMZ a0 &&
      (aMZ == MkProportion 1 128) &&
-     (subProportion (divProportion (MkProportion 1 1) a0)
-                    (divProportion (MkProportion 1 1) aMZ) == piMZ)
+     ((divProportion 1 a0 - divProportion 1 aMZ) == piMZ)
 
 public export
 0 prfLaw29_VacuumPolarizationUVScreening : FinScActionDynamics.QuantumAndSpin.law29VacuumPolOk = True
