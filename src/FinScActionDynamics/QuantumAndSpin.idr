@@ -59,7 +59,7 @@ prfLaw23b_PureVsMixedCoherenceAndTraceChannel = Refl
 
 public export
 measureSpinorQuadranceOnce : (psi : Box BoxInt (Fin 2)) -> PureObservation psi BoxInt
-measureSpinorQuadranceOnce psi = MkPureObs psi (psi <.> psi) Refl
+measureSpinorQuadranceOnce = observePure (\p => p <.> p)
 
 public export
 clonePairBox : (Ord k, MultisetWeight r) => Box r k -> Box r (k, k)
