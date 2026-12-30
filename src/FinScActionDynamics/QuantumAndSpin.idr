@@ -186,16 +186,13 @@ prfLaw25_QuantumTeleportationAllFourSyndromes = Refl
 
 public export
 hadamardBox2 : Box (Box BoxInt (Fin 2)) (Fin 2)
-hadamardBox2 = twoKeySwap FZ (FS FZ) <+> twoKeyDiag FZ (FS FZ)
+hadamardBox2 = planarBlock 0 0 1 1
 
 public export
 cnotBox4 : Box (Box BoxInt (Fin 2, Fin 2)) (Fin 2, Fin 2)
 cnotBox4 =
-  let k00 : (Fin 2, Fin 2); k00 = (FZ, FZ)
-      k01 : (Fin 2, Fin 2); k01 = (FZ, FS FZ)
-      k10 : (Fin 2, Fin 2); k10 = (FS FZ, FZ)
-      k11 : (Fin 2, Fin 2); k11 = (FS FZ, FS FZ)
-  in fromListNestedBox [(k00, k00, MkBoxInt 1), (k01, k01, MkBoxInt 1), (k10, k11, MkBoxInt 1), (k11, k10, MkBoxInt 1)]
+  kroneckerNested (singletonNestedBox FZ FZ (MkBoxInt 1)) (twoKeyId FZ (FS FZ)) <+>
+  kroneckerNested (singletonNestedBox (FS FZ) (FS FZ) (MkBoxInt 1)) (twoKeySwap FZ (FS FZ))
 
 public export
 bellPhiPlusBox : Box BoxInt (Fin 2, Fin 2)
@@ -306,7 +303,7 @@ law26JaynesCummingsOk =
       gap0              = ePlus0 - eMinus0
   in (gap0 * gap0 == rabiSplittingQuadrance gP 0) &&
      (composeNested jc2 jc2 ==
-        fromListNestedBox [(FZ, FZ, fromInteger 3 * gP * gP), (FS FZ, FS FZ, fromInteger 3 * gP * gP)]) &&
+        planarBlockOn (FZ, FS FZ) (fromInteger 3 * gP * gP) (fromInteger 0) (fromInteger 0) (fromInteger 0)) &&
      (negate (fromInteger 4 * detOn (finSupportBox 2) jc2) == rabiSplittingQuadrance gP 2) &&
      (rabiSplittingQuadrance gP 3 == fromInteger 4 * rabiSplittingQuadrance gP 0)
 

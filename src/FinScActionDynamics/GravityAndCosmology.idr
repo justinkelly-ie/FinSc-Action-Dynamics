@@ -373,10 +373,10 @@ public export
 checkLaw60_Live3p1DCosmicGenesis : Bool
 checkLaw60_Live3p1DCosmicGenesis =
   let ep = freezeUniverseEpoch0D (vacuumSplitRoot0D 100)
-  in (boxNonZeroCount (rootEmergentAxes ep.residueState) == 3) &&
-     (matterResidueQuadrance ep.residueState > 0) &&
-     (totalMassRecBox ep.residueState == 0) &&
-     verifyRootBalancedDipoles ep.residueState
+  in (boxNonZeroCount (rootEmergentAxes (residueState ep)) == 3) &&
+     (matterResidueQuadrance (residueState ep) > 0) &&
+     (totalMassRecBox (residueState ep) == 0) &&
+     verifyRootBalancedDipoles (residueState ep)
 
 --------------------------------------------------------------------------------
 -- MODULE CHECK

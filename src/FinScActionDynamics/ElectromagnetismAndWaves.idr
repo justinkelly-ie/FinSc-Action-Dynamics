@@ -149,8 +149,7 @@ prfLaw09c_ElectricMagneticDualityAndEnergyInvariance = Refl
 public export
 emFieldMatrix2x2 : (Num r, Neg r, ZeroGroup r) => (er, es, bz : r) -> Box (Box r (Fin 2)) (Fin 2)
 emFieldMatrix2x2 er es bz =
-  fromListNestedBox
-    [(FZ, FZ, es), (FZ, FS FZ, er - bz), (FS FZ, FZ, er + bz), (FS FZ, FS FZ, negate es)]
+  planarBlockOn (FZ, FS FZ) (fromInteger 0) bz er es
 
 public export
 law09dRelativisticEMBoostOk : Bool
@@ -160,12 +159,7 @@ law09dRelativisticEMBoostOk =
       bzP   = polyVar {n = 4} (FS (FS FZ))
       betaP = polyVar {n = 4} (FS (FS (FS FZ)))
       wP    = emFieldMatrix2x2 erP esP bzP
-      bP    = fromListNestedBox
-                [ (FZ, FZ, fromInteger 1)
-                , (FZ, FS FZ, betaP)
-                , (FS FZ, FZ, fromInteger 0)
-                , (FS FZ, FS FZ, fromInteger 1)
-                ]
+      bP    = idNestedOn (finSupportBox 2) <+> singletonNestedBox FZ (FS FZ) betaP
       wBoosted = composeNested bP (composeNested wP (adjugateOn (FZ, FS FZ) bP))
   in (traceNested wP == BoxLeaf) &&
      (detOn (finSupportBox 2) wP == (bzP * bzP - erP * erP - esP * esP)) &&
@@ -184,14 +178,12 @@ prfLaw09d_RelativisticEMMatrixInvariantAndBoost = Refl
 public export
 dielectricInterfaceNested : (Num r, Neg r, ZeroGroup r) => (n1, n2 : r) -> Box (Box r (Fin 2)) (Fin 2)
 dielectricInterfaceNested n1 n2 =
-  fromListNestedBox
-    [(FZ, FZ, n1 + n2), (FZ, FS FZ, n1 - n2), (FS FZ, FZ, n1 - n2), (FS FZ, FS FZ, n1 + n2)]
+  planarBlockOn (FZ, FS FZ) (n1 + n2) (fromInteger 0) (n1 - n2) (fromInteger 0)
 
 public export
 opticalPropagationNested : (Num r, Neg r, ZeroGroup r) => (phi : r) -> Box (Box r (Fin 2)) (Fin 2)
 opticalPropagationNested phi =
-  fromListNestedBox
-    [(FZ, FZ, fromInteger 1), (FZ, FS FZ, negate phi), (FS FZ, FZ, phi), (FS FZ, FS FZ, fromInteger 1)]
+  planarBlockOn (FZ, FS FZ) (fromInteger 1) phi (fromInteger 0) (fromInteger 0)
 
 public export
 opticalStackNested : (MultisetWeight r, Num r, Neg r) => List (r, r, r) -> Box (Box r (Fin 2)) (Fin 2)
@@ -224,8 +216,7 @@ prfLaw09e_DielectricTransferDeterminantUniversal = Refl
 public export
 ttMetricShearBox : (Num r, Neg r, ZeroGroup r) => (hPlus, hCross : r) -> Box (Box r (Fin 2)) (Fin 2)
 ttMetricShearBox hPlus hCross =
-  fromListNestedBox
-    [(FZ, FZ, hPlus), (FS FZ, FS FZ, negate hPlus), (FZ, FS FZ, hCross), (FS FZ, FZ, hCross)]
+  planarBlockOn (FZ, FS FZ) (fromInteger 0) (fromInteger 0) hCross hPlus
 
 public export
 dAlembertResidual : Neg r => (laplacianH, d2tH : r) -> r

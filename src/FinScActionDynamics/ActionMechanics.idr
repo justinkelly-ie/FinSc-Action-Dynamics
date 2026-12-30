@@ -169,7 +169,7 @@ public export
 companionSpreadMatrix : (Num r, Neg r, ZeroGroup r) => r -> r -> Box (Box r (Fin 2)) (Fin 2)
 companionSpreadMatrix x y =
   let (qB, qR, _) = chromoTriad x y
-  in fromListNestedBox [(FZ, FZ, fromInteger 2 * qR), (FZ, FS FZ, negate qB), (FS FZ, FZ, qB)]
+  in planarBlockOn (FZ, FS FZ) qR qB (fromInteger 0) qR
 
 public export
 law04ChromoTriadUniversalOk : Bool
