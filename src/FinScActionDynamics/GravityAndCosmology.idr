@@ -328,9 +328,9 @@ prfLaw59b_CosmologicalWaveLightConeAndReversibility = Refl
 public export
 law60VacuumSplitOk : Bool
 law60VacuumSplitOk =
-  let r0 = vacuumSplitRoot0D 100
-  in (totalMassRecBox r0 == 0) &&
-     (boxNonZeroCount (rootEmergentAxes r0) == 1)
+  let st0 = vacuumSplitState0D 100
+  in (totalMassRecBox (packStateToRoot st0) == 0) &&
+     (boxNonZeroCount (stateEmergentAxes st0) == 1)
 
 public export
 0 prfLaw60_VacuumSplitZeroSumGenesis : FinScActionDynamics.GravityAndCosmology.law60VacuumSplitOk = True
@@ -372,11 +372,12 @@ prfLaw60b_SlowRollInflationPlanckConsistency = Refl
 public export
 checkLaw60_Live3p1DCosmicGenesis : Bool
 checkLaw60_Live3p1DCosmicGenesis =
-  let ep = freezeUniverseEpoch0D (vacuumSplitRoot0D 100)
-  in (boxNonZeroCount (rootEmergentAxes (residueState ep)) == 3) &&
-     (matterResidueQuadrance (residueState ep) > 0) &&
-     (totalMassRecBox (residueState ep) == 0) &&
-     verifyRootBalancedDipoles (residueState ep)
+  let stF = residueState (freezeStateEpoch0D (vacuumSplitState0D 100))
+      rtF = packStateToRoot stF
+  in (boxNonZeroCount (stateEmergentAxes stF) == 3) &&
+     (stateMatterQuadrance stF > 0) &&
+     (totalMassRecBox rtF == 0) &&
+     verifyRootBalancedDipoles rtF
 
 --------------------------------------------------------------------------------
 -- MODULE CHECK

@@ -14,7 +14,7 @@ stepActionTerms :
   {n : Nat} ->
   Ord k =>
   Box (Box BoxInt k) k ->
-  RecBox BoxInt ->
+  PolyNumber ->
   Box (Box BoxInt k) (Fin (S (S n))) ->
   Box BoxInt (Fin (S n))
 stepActionTerms {n} g pot traj =
@@ -45,10 +45,10 @@ law01StationaryActionOk =
       termsP = fromSeqBox {n = 2} [t0P, t1P]
       traj   : Box (Box BoxInt (Fin 2)) (Fin 3)
       traj   = fromSeqBox {n = 3} [fromSeqBox {n = 2} [0, 0], fromSeqBox {n = 2} [2, 1], fromSeqBox {n = 2} [4, 2]]
-      terms  = stepActionTerms (blueMetric {n = 2}) emptyRecBox traj
+      terms  = stepActionTerms (blueMetric {n = 2}) BoxLeaf traj
   in (varyStepAction (the (Fin 2) FZ) deltaP termsP == termsP) &&
      (varyStepAction (the (Fin 2) (FS FZ)) deltaP termsP == termsP) &&
-     (totalMassBox terms == trajectoryAction (blueMetric {n = 2}) emptyRecBox traj)
+     (totalMassBox terms == trajectoryAction (blueMetric {n = 2}) BoxLeaf traj)
 
 public export
 0 prfLaw01_StationaryActionPerturbationCancels : FinScActionDynamics.ActionMechanics.law01StationaryActionOk = True
@@ -66,11 +66,11 @@ law01bGeodesicLeastActionOk =
       q1   = fromSeqBox {n = 2} [2, 1]
       q1b  = fromSeqBox {n = 2} [2, 3]
       q2   = fromSeqBox {n = 2} [4, 2]
-      sGeo = trajectoryAction g2 emptyRecBox (fromSeqBox {n = 3} [q0, q1, q2])
-      sBnt = trajectoryAction g2 emptyRecBox (fromSeqBox {n = 3} [q0, q1b, q2])
+      sGeo = trajectoryAction g2 BoxLeaf (fromSeqBox {n = 3} [q0, q1, q2])
+      sBnt = trajectoryAction g2 BoxLeaf (fromSeqBox {n = 3} [q0, q1b, q2])
   in (actModuleNestedR g2 (discreteAccel q0P q1P q2P) == BoxLeaf) &&
      (sGeo < sBnt) &&
-     (stationarityResidual g2 emptyRecBox q0 q1 q2 == BoxLeaf)
+     (stationarityResidual g2 BoxLeaf q0 q1 q2 == BoxLeaf)
 
 public export
 0 prfLaw01b_GeodesicLeastAction : FinScActionDynamics.ActionMechanics.law01bGeodesicLeastActionOk = True
@@ -112,7 +112,7 @@ public export
 phaseHamiltonian :
   Ord k =>
   Box (Box BoxInt k) k ->
-  RecBox BoxInt ->
+  PolyNumber ->
   (Box BoxInt k, Box BoxInt k) ->
   BoxInt
 phaseHamiltonian g pot (q, p) = metricQuadrance g p + polyPotBox pot q
@@ -121,7 +121,7 @@ phaseHamiltonian g pot (q, p) = metricQuadrance g p + polyPotBox pot q
 public export
 stepContactShear :
   Ord k =>
-  RecBox BoxInt ->
+  PolyNumber ->
   BoxInt ->
   (Box BoxInt k, Box BoxInt k) ->
   (Box BoxInt k, Box BoxInt k)
@@ -144,7 +144,7 @@ law03SymplecticVsContactOk =
       qpRevP = flipPhaseMomentum (iterateN 4 freeLeapfrogStep (flipPhaseMomentum qpSymP))
       g1P    = singletonNestedBox (the (Fin 1) FZ) FZ (fromInteger 1)
       g1     = blueMetric {n = 1}
-      pot    = emptyRecBox
+      pot    = BoxLeaf
       qp0    = (fromSeqBox {n = 1} [0], fromSeqBox {n = 1} [4])
       qpCon  = iterateN 2 (stepContactShear pot 1) qp0
   in (metricQuadrance g1P (snd qpSymP) == metricQuadrance g1P p0P) &&

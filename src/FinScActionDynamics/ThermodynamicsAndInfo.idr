@@ -42,12 +42,11 @@ prfLaw15_HelmholtzFreeEnergyLinearity = Refl
 -- LAW 15B: TEMPERATURE-EXPANSION FREE-ENERGY POLYNUMBER & ENTROPY DERIVATIVE
 --------------------------------------------------------------------------------
 
-||| Linear Helmholtz expansion `F(T) = U - S * T` encoded as a `PolyNumber` (`RecBox BoxInt`),
+||| Linear Helmholtz expansion `F(T) = U - S * T` encoded as a `PolyNumber` (`Box BoxInt Nat`),
 ||| where `derivePoly` recovers `-S = dF/dT`.
 public export
 freeEnergyTempPoly : (internalU, entropyS : BoxInt) -> PolyNumber
-freeEnergyTempPoly u s =
-  singletonRecBox emptyRecBox u + singletonRecBox (scalarKeyRecBox 1) (negate s)
+freeEnergyTempPoly u s = fromListBox [(0, u), (1, negate s)]
 
 public export
 law15bFreeEnergyPolyOk : Bool
@@ -121,7 +120,7 @@ fluctuationDissipationWork : (beta, varW : BoxInt) -> BoxInt
 fluctuationDissipationWork beta varW = tdiv2Box (beta * varW)
 
 public export
-jarzynskiEnsembleRatio : (workSpec : RecBox BoxInt) -> Proportion -> Proportion
+jarzynskiEnsembleRatio : (workSpec : PolyNumber) -> Proportion -> Proportion
 jarzynskiEnsembleRatio workSpec fug =
   homogPolyShare workSpec fug workSpec
 

@@ -11,7 +11,7 @@ import FinScActionDynamics.ElectromagnetismAndWaves
 --------------------------------------------------------------------------------
 
 public export
-bornRuleProjection : (spec : RecBox BoxInt) -> (outcome : Nat) -> Proportion
+bornRuleProjection : (spec : PolyNumber) -> (outcome : Nat) -> Proportion
 bornRuleProjection spec = levelWeightShare spec (MkProportion 1 1)
 
 public export

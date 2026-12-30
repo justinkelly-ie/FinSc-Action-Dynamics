@@ -446,9 +446,7 @@ prfLaw49_Iron56PeakBindingDominance = Refl
 public export
 nuclearShellBindingPoly : (cVol, cSurf, cPair : BoxInt) -> PolyNumber
 nuclearShellBindingPoly cVol cSurf cPair =
-  singletonRecBox (scalarKeyRecBox 1) cPair +
-  singletonRecBox (scalarKeyRecBox 2) (negate cSurf) +
-  singletonRecBox (scalarKeyRecBox 3) cVol
+  fromListBox [(1, cPair), (2, negate cSurf), (3, cVol)]
 
 public export
 law49bNuclearShellPolyOk : Bool

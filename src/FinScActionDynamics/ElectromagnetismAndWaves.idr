@@ -280,8 +280,7 @@ prfLaw11_LondonAndCasimirPolderAttraction = Refl
 
 public export
 multipolePoly : List (Nat, BoxInt) -> PolyNumber
-multipolePoly =
-  foldl (\acc, (deg, q) => acc + singletonRecBox (scalarKeyRecBox (cast deg)) q) emptyRecBox
+multipolePoly = fromListBox
 
 public export
 law11bMultipolePolyOk : Bool
